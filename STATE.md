@@ -3,15 +3,15 @@
 - **Version**: 0.4.0 (source of truth `src/wpforge/__init__.py`)
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
-- **Last known good**: `v0.3.1` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.3.1).
+- **Last known good**: `v0.4.0` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.4.0).
 - **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder. Tests: `python -I tests/run_tests.py`.
 - **Install/update**: `git pull`, then `.\Install.ps1` (tests, agent skill, PATH).
 - **Docs**: `python tools/gen_docs.py` regenerates `docs/COMMANDS.md`; `--check` fails when it is stale.
 - **Logs**: JSON on stdout; capture/sweep reports in `<project>/.wpforge/captures/<ts>/capture.json`; engine log `<Wallpaper Engine>/log.txt`.
 
 ## NEXT ACTION
-- 0.4.0 built and verified locally; release steps in PLAN.md T11 (push, checks on the SHA, alerts, tag, release, install, doctor).
-- After the release: see `Next / open`.
+- 0.4.0 is released and installed. Next work: see `Next / open`; read `docs/lessons/cold-acceptance-0.4.md` before changing
+  recipes or the skill, and rerun a cold small-model test after any change to them.
 
 ## Done
 - CLI: doctor, capabilities, plan, facts, templates, template-check, new, validate, lint, capture, sweep, oled-check, apply, bump, package.
@@ -45,6 +45,14 @@
   desktop and confirmed by eye.
 - package reproducible (identical sha256 on rebuild); runtime files only.
 - not exercised: hours on the desktop, multi-monitor, GPU load measurement.
+
+## Release evidence (v0.4.0, commit fde906c)
+- CI `ci` run 47164785129 green (Windows + Ubuntu x Python 3.10/3.13/3.14); CodeQL (python, actions) green; open
+  Dependabot / code-scanning / secret-scanning alerts: 0.
+- `release` run 47165179572 green; downloaded `wallpaper-forge-v0.4.0.zip` (414573 bytes, sha256 89cfc584...e5e08285)
+  passes `sha256sum -c SHA256SUMS` and matches GitHub's asset digest.
+- `Install.ps1` (63 tests OK, agent skill refreshed) and `wpforge doctor` ok on the maintainer machine.
+- Independent verifier pass on the candidate: PASS; its four minor findings were fixed before the tag.
 
 ## Release evidence (v0.3.1, commit 581a35e)
 - Docs only: `docs/lessons/beach-nothing-to-see-here.md` (illustration -> interactive OLED web wallpaper), linked from the

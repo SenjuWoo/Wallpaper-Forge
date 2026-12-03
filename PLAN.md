@@ -15,7 +15,7 @@ Workshop-front-page quality: layered image, stock effects with masks, particles,
 | T8 | `study`: unpack and summarise any scene (layers, effects and values, particles, scripts, textures); parameter magnitudes mined into `data/` | complete | T3 | cmd:wpforge study <pkg> | cmd:wpforge study <scratch project> @ 24bc345 exit=0 |
 | T9 | Knowledge: playbook, recipes, routes, facts, skill, AGENTS, README; fix untrue doc lines | complete | T5,T6,T8 | cmd:python -I tools/gen_docs.py --check | cmd:python -I tools/gen_docs.py --check @ 24bc345 exit=0 |
 | T10 | Cold acceptance: a smaller model builds a scene from a still using only the skill; fix what it stumbles on | complete | T9 | file:docs/lessons/cold-acceptance-0.4.md | file:docs/lessons/cold-acceptance-0.4.md @ 24bc345 (Sonnet 29 calls; Haiku: first run draft, after fixes a fresh run reached showpiece in 27 calls) |
-| T11 | Release 0.4.0: tests, docs, version, changelog, push, checks on the exact SHA, alerts, tag, release, install, doctor | in progress | T10 | cmd:gh run list --commit <sha> | - |
+| T11 | Release 0.4.0: tests, docs, version, changelog, push, checks on the exact SHA, alerts, tag, release, install, doctor | complete | T10 | cmd:gh run list --commit <sha> | cmd:gh run watch 47164785129 --exit-status @ fde906c exit=0; release run 47165179572 exit=0; zip sha256 verified; alerts 0; Install.ps1 + doctor ok |
 
 ## Decisions (audit findings, ranked by cost)
 
