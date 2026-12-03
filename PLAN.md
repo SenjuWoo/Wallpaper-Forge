@@ -23,7 +23,7 @@ never takes the keyboard, and costs an agent as little time and context as possi
 | U15 | `plan` returns direction options to confirm once and a motion rubric for image and interactive routes | complete | - | cmd:wpforge plan "make the picture move" | cmd:python -I tests/run_tests.py @ afba195 exit=0 (79 tests); test Usage (plan); cold Haiku run used the rubric |
 | U16 | CI on Python 3.10 / 3.14 / 3.15; release ships `MANIFEST.json` (per-file sha256) and a build receipt | complete | U12 | file:.github/workflows/release.yml | CI and release runs recorded under U18 (STATE.md release evidence) |
 | U17 | One reader for a layer's embedded picture (two copies with a bare `91` today); docs, skill, STATE, changelog, version 0.5.0 | complete | U1-U16 | cmd:wpforge verify | cmd:wpforge verify --quick @ afba195 exit=0 (version mirrors, command reference current) |
-| U18 | Release 0.5.0: gate, push, checks on the exact commit, alerts, tag, release, asset hash, install, doctor | pending | U17 | cmd:gh run list --commit <sha> | - |
+| U18 | Release 0.5.0: gate, push, checks on the exact commit, alerts, tag, release, asset hash, install, doctor | complete | U17 | cmd:gh run list --commit <sha> | cmd:gh run list --commit 2584d41 @ 2584d41 exit=0 (ci 47225282652 6/6, CodeQL, release 47225516298 green; alerts 0/0/0; `sha256sum -c SHA256SUMS` OK; Install.ps1 exit=0; wpforge doctor exit=0) |
 
 ## Decisions (audit findings, ranked by cost)
 

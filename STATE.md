@@ -3,7 +3,7 @@
 - **Version**: 0.5.0 (source of truth `src/wpforge/__init__.py`)
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
-- **Last known good**: `v0.4.0` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.4.0).
+- **Last known good**: `v0.5.0` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.5.0); rollback `v0.4.0`.
 - **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder. Gate: `wpforge verify` (`--quick` offline, half a second); tests alone: `python -I tests/run_tests.py`.
 - **Install/update**: `git pull`, then `.\Install.ps1` (tests, agent skill, PATH, doctor verdict).
 - **Docs**: `python tools/gen_docs.py` regenerates `docs/COMMANDS.md`; `--check` fails when it is stale.
@@ -65,6 +65,23 @@
   desktop and confirmed by eye.
 - package reproducible (identical sha256 on rebuild); runtime files only.
 - not exercised: hours on the desktop, multi-monitor, GPU load measurement.
+
+## Release evidence (v0.5.0, commit 2584d41)
+- Gate on the candidate: `wpforge verify` exit 0, `failures: []`, two live renders; offline suite 79 OK; `sweep` exit 0
+  with empty stderr.
+- CI `ci` run 47225282652 green: 6/6 jobs (Windows + Ubuntu x Python 3.10/3.14/3.15); CodeQL green; open Dependabot /
+  code-scanning / secret-scanning alerts: 0.
+- `release` run 47225516298 green; downloaded `wallpaper-forge-v0.5.0.zip` (445763 bytes, sha256 05e558d0...5e60e812),
+  `MANIFEST.json` and `RECEIPT.json` pass `sha256sum -c SHA256SUMS`; the zip matches GitHub's asset digest and the
+  receipt names commit 2584d41.
+- `Install.ps1` (79 tests OK, agent skill refreshed, one backup per agent folder) ends with `wpforge doctor: ok`;
+  `wpforge --version` on PATH prints 0.5.0.
+- Independent verifier pass on the candidate: PASS with five minor findings, all fixed before the tag (a picture cut
+  off after its header, `tex info` on a non-texture, bare `wpforge`, two wording claims). Cold small-model run (only
+  the skill, one beach picture, "subtle, no interaction"): `alive` in 25 calls, every capture ok; it stopped below
+  `showpiece` because the brief excluded depth and interaction and pale clouds measured 20%. Its five friction points
+  were fixed (examples in `capabilities --brief`, `add-effect` reports textures, focus wording, two `review` hints);
+  the run was not repeated after those fixes.
 
 ## Release evidence (v0.4.0, commit fde906c)
 - CI `ci` run 47164785129 green (Windows + Ubuntu x Python 3.10/3.13/3.14); CodeQL (python, actions) green; open
