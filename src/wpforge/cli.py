@@ -12,7 +12,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from . import __version__, capture as C, oled, project as P, shader, templates as T, validate as V, we
+from . import __version__, capture as C, oled, project as P, shader, templates as T, tex as X, validate as V, we
 
 FORGE_ROOT = Path(__file__).resolve().parents[2]
 DATA = FORGE_ROOT / "data"
@@ -314,6 +314,55 @@ def cmd_package(a) -> int:
     return emit({"command": "package", "zip": str(z), "sha256": sha, "files": [f.relative_to(proj).as_posix() for f in files]})
 
 
+def _probe_video(path: Path) -> dict:
+    """ffprobe the first video stream; {} when ffprobe is not installed (optional tool)."""
+    exe = shutil.which("ffprobe")
+    if not exe:
+        return {}
+    r = subprocess.run([exe, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                        "stream=codec_name,pix_fmt,width,height", "-of", "json", str(path)], capture_output=True, text=True)
+    try:
+        return (json.loads(r.stdout).get("streams") or [{}])[0]
+    except ValueError:
+        return {}
+
+
+def cmd_tex(a) -> int:
+    src = Path(a.src)
+    if not src.is_file():
+        return emit({"command": "tex", "error": f"not found: {src}"}, EXIT_USAGE)
+    if a.action == "info":
+        return emit({"command": "tex", "file": str(src), **X.info(src.read_bytes())})
+    if not a.out:
+        return emit({"command": "tex", "error": "give the output .tex path"}, EXIT_USAGE)
+    out = Path(a.out)
+    warnings = []
+    if a.action == "image":
+        w, h, rgba = X.read_png(src)
+        data, meta = X.image_tex(w, h, rgba)
+        if meta["padded"]:
+            warnings.append("not a power of two: padded; padded textures are not yet verified in the engine")
+    else:
+        probe = _probe_video(src)
+        if a.size:
+            w, h = (int(v) for v in a.size.lower().split("x"))
+        elif probe.get("width"):
+            w, h = probe["width"], probe["height"]
+        else:
+            return emit({"command": "tex", "error": "ffprobe not found: pass --size WxH"}, EXIT_USAGE)
+        if not probe:
+            warnings.append("ffprobe not found: codec and pixel format not checked")
+        elif probe.get("codec_name") != "h264" or probe.get("pix_fmt") != "yuv420p":
+            warnings.append(f"{probe.get('codec_name')}/{probe.get('pix_fmt')}: WE decodes with Media Foundation; "
+                            "re-encode to h264 yuv420p (High 4:4:4 shows black)")
+        data, meta = X.video_tex(src.read_bytes(), w, h)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(data)
+    return emit({"command": "tex", "out": str(out), "bytes": len(data), **meta, "warnings": warnings,
+                 "next": "reference it as materials/<path without .tex> in the material's textures and list it in "
+                         "the effect's dependencies"})
+
+
 # ---------------------------------------------------------------- parser
 
 def build_parser() -> argparse.ArgumentParser:
@@ -378,6 +427,11 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("new_version", help="x.y.z")
     sp.add_argument("--note", help="changelog line")
+    sp = add("tex", cmd_tex, "Write a .tex texture from a PNG or an mp4 (video texture), or read a .tex header")
+    sp.add_argument("action", choices=["image", "video", "info"], help="image: PNG -> .tex; video: mp4 -> .tex; info: read a .tex")
+    sp.add_argument("src", help="input PNG, mp4 or .tex")
+    sp.add_argument("out", nargs="?", help="output .tex (image, video)")
+    sp.add_argument("--size", help="video size WxH when ffprobe is not installed")
     sp = add("package", cmd_package, "Zip runtime files only (no docs, state, cache, backups); reproducible bytes")
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("--out", help="output folder (default <project>/.wpforge/dist)")

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0] - 2026-12-03
+- New `tex` command: write `.tex` textures from a PNG (`tex image`) or an mp4 video texture (`tex video`, checks for
+  H.264 yuv420p with ffprobe when installed) and read a `.tex` header (`tex info`).
+- Lesson `docs/lessons/hidden-form-nebula.md`: a reference clip secretly shaping a procedural scene, decoys, x-ray
+  reveal, video textures synced by a timecode strip.
+- Seven new verified facts (texture layouts, texture resolution, video clock, combo binding, pointer, saved
+  properties) and a `hidden-form` plan route.
+
 ## [0.2.0] - 2026-12-03
 - First public release on GitHub (MIT).
 - `docs/COMMANDS.md` generated from the live parser (`tools/gen_docs.py`, checked by CI and the tests) and

@@ -39,6 +39,29 @@
       "steps": ["wpforge apply <project> --monitor 0  (only when asked)", "publish from the WE editor (Share Wallpaper on Workshop) after the user confirms"],
       "facts": ["cli.desktop"],
       "avoid": ["applying or publishing as a side effect of a build"]
+    },
+    {
+      "id": "hidden-form",
+      "match": ["hidden", "iykyk", "secret", "easter", "egg", "xray", "reveal", "silhouette", "morph", "atlas", "lens", "subliminal"],
+      "summary": "Procedural scene where a reference clip secretly shapes the motion (a hidden form only people in the know will spot), optionally with an x-ray reveal of the original. Full write-up: docs/lessons/hidden-form-nebula.md.",
+      "steps": [
+        "read docs/lessons/hidden-form-nebula.md (what worked, what failed, numbers)",
+        "make a seamless loop of the reference and crop it to the subject (ffmpeg)",
+        "pack 64 blurred gray frames into a density atlas; wpforge tex image <atlas.png> materials/effects/<name>.tex",
+        "wpforge new <name> --template shader-starter; write the nebula, let the atlas carve gas and comb strands",
+        "add decoy copies of the same loop at other phases so the motion reads as the whole scene's",
+        "optional reveal: sharp atlas or a video texture (wpforge tex video), timecode-synced",
+        "wpforge validate; wpforge capture --preview; check frames by eye and with numbers",
+        "wpforge bump; wpforge package"
+      ],
+      "facts": ["texture.tex_image", "texture.tex_video", "texture.resolution", "video.clock", "binding.combo", "pointer.uv", "properties.saved", "shader.dialect", "shader.hlsl_keywords"],
+      "avoid": [
+        "drawing the hidden form procedurally (reads as a drawing, too obvious)",
+        "playing the reference itself as the wallpaper (too literal)",
+        "one lone moving spot in a still scene (gives it away; use decoys and whole-scene breathing)",
+        "assuming a video texture starts with g_Time",
+        "shader [COMBO] defines bound to user properties"
+      ]
     }
   ]
 }

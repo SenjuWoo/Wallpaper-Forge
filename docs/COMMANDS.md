@@ -131,6 +131,17 @@ Validate, snapshot runtime files as last known good, set VERSION, prepend CHANGE
 | `new_version` | yes | x.y.z |
 | `--note` | no | changelog line |
 
+## `wpforge tex`
+
+Write a .tex texture from a PNG or an mp4 (video texture), or read a .tex header
+
+| Argument | Required | Description |
+|---|---|---|
+| `action` | yes | image: PNG -> .tex; video: mp4 -> .tex; info: read a .tex |
+| `src` | yes | input PNG, mp4 or .tex |
+| `out` | no | output .tex (image, video) |
+| `--size` | no | video size WxH when ffprobe is not installed |
+
 ## `wpforge package`
 
 Zip runtime files only (no docs, state, cache, backups); reproducible bytes

@@ -25,6 +25,10 @@ wpforge package <project>                  # runtime files only, reproducible zi
 ```
 Look at one captured frame (PNG path in the JSON) before calling the look done.
 
+## Textures and lessons
+- `wpforge tex image <png> <out.tex>`, `tex video <mp4> <out.tex>`, `tex info <file.tex>`.
+- Hidden-form / IYKYK / x-ray / clip-driven scenes: read `docs/lessons/hidden-form-nebula.md` first.
+
 ## Shader rules (WE compiles its GLSL dialect to HLSL ps_5_0)
 - Use `frac`, `saturate`, `mix`, `smoothstep`, `atan2`, `CAST3()`, `texSample2D`; not `fract`, `texture2D`, `gl_FragCoord`, `mat2(...)`.
 - Never name a variable after an HLSL keyword: `line`, `point`, `triangle`, `linear`, `precise`, `vector`, `matrix`, `half`, `pass`, `sampler`, `static`.

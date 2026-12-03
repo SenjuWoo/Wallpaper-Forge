@@ -237,6 +237,69 @@ class PackageAndCli(unittest.TestCase):
 
 
 
+def _png(w, h, ctype, pixels, filt=0):
+    """Minimal PNG writer for tests (8-bit, one filter type for every row)."""
+    import struct as st
+    import zlib as zl
+    ch = {0: 1, 2: 3, 4: 2, 6: 4}[ctype]
+    rows = b""
+    for y in range(h):
+        line = pixels[y * w * ch:(y + 1) * w * ch]
+        if filt == 1:  # Sub
+            line = bytes((line[x] - (line[x - ch] if x >= ch else 0)) & 255 for x in range(len(line)))
+        rows += bytes([filt]) + line
+    def chunk(t, d):
+        return st.pack(">I", len(d)) + t + d + st.pack(">I", zl.crc32(t + d) & 0xffffffff)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", st.pack(">IIBBBBB", w, h, 8, ctype, 0, 0, 0))
+            + chunk(b"IDAT", zl.compress(rows)) + chunk(b"IEND", b""))
+
+
+class Tex(unittest.TestCase):
+    def test_png_decode_and_image_tex(self):
+        from wpforge import tex
+        px = bytes(range(4 * 4 * 4))
+        with tempfile.TemporaryDirectory() as d:
+            for filt in (0, 1):
+                f = Path(d) / f"a{filt}.png"
+                f.write_bytes(_png(4, 4, 6, px, filt))
+                w, h, rgba = tex.read_png(f)
+                self.assertEqual((w, h, rgba), (4, 4, px))
+            g = Path(d) / "g.png"
+            g.write_bytes(_png(2, 1, 0, bytes([10, 200])))
+            self.assertEqual(tex.read_png(g)[2], bytes([10, 10, 10, 255, 200, 200, 200, 255]))
+        data, meta = tex.image_tex(4, 4, px)
+        self.assertEqual(len(data), 83 + 64)
+        self.assertFalse(meta["padded"])
+        i = tex.info(data)
+        self.assertEqual((i["kind"], i["texture"], i["mips"], i["complete"]), ("image", [4, 4], 1, True))
+        data, meta = tex.image_tex(3, 2, bytes(24))
+        self.assertTrue(meta["padded"])
+        self.assertEqual(tex.info(data)["texture"], [4, 2])
+        self.assertEqual(tex.info(data)["image"], [3, 2])
+
+    def test_video_tex_layout(self):
+        from wpforge import tex
+        mp4 = b"\x00\x00\x00\x18ftypisom" + bytes(100)
+        data, meta = tex.video_tex(mp4, 720, 1280)
+        self.assertEqual(data[46:55], b"TEXB0004\0")
+        self.assertEqual(len(data), 91 + len(mp4))
+        i = tex.info(data)
+        self.assertEqual((i["kind"], i["flags"], i["mp4_bytes"], i["complete"], i["mp4_ok"]), ("video", 34, len(mp4), True, True))
+        with self.assertRaises(ValueError):
+            tex.video_tex(b"not a video", 1, 1)
+
+    def test_cli_tex(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "a.png"
+            src.write_bytes(_png(2, 2, 2, bytes(12)))
+            out = Path(d) / "a.tex"
+            c, r = run_cli("tex", "image", str(src), str(out))
+            self.assertEqual((c, r["kind"]), (0, "image"))
+            c, r = run_cli("tex", "info", str(out))
+            self.assertEqual((c, r["image"]), (0, [2, 2]))
+            self.assertEqual(run_cli("tex", "image", str(src))[0], 2)
+
+
 class Docs(unittest.TestCase):
     def test_commands_doc_is_current(self):
         import importlib.util
