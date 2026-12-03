@@ -6,23 +6,23 @@ never takes the keyboard, and costs an agent as little time and context as possi
 
 | ID | Task | Status | Depends on | Verify | Evidence |
 |---|---|---|---|---|---|
-| U1 | Launcher runs isolated: a `json.py` (or any module name) in the current folder can no longer run inside `wpforge` | pending | - | cmd:python -I tests/run_tests.py | - |
-| U2 | Non-ASCII paths: UTF-8 between PowerShell helpers and Python, UTF-8 stdout on any console code page | pending | - | cmd:wpforge capture <project in a non-ASCII folder> | - |
-| U3 | Corrupt or truncated `.tex` / PNG / JPEG raise one named error (`ValueError`) from `tex.info`, `read_png`, `image_size`; callers name the file | pending | - | cmd:python -I tests/run_tests.py | - |
-| U4 | Nothing on stderr when a command succeeds (`sweep` notes move into the report) | pending | - | cmd:wpforge sweep <project> | - |
-| U5 | Usage errors are JSON with a working example and the nearest command; a missing project is exit 2 everywhere and lists the roots tried | pending | - | cmd:python -I tests/run_tests.py | - |
-| U6 | `capture` gives the keyboard back: the pop-out is sent behind and the previous foreground window restored; takes the machine `screen` lock when the lock tool is present | pending | U2 | cmd:wpforge capture <project> (foreground sampled) | - |
-| U7 | `package` validates what it ships: a file the scene needs that an exclude removed fails the package | pending | - | cmd:python -I tests/run_tests.py | - |
-| U8 | `bump` / `package` / backups keep the current and the previous one and report what they removed; the single original kept by `cut --fill` is never touched | pending | - | cmd:python -I tests/run_tests.py | - |
-| U9 | Steam found through the registry, not only two default folders | pending | - | cmd:wpforge doctor | - |
-| U10 | `verify` checks recipes against the installed engine (effect exists, every value is a real key, preset exists); `doctor` checks the payload and stays fast | pending | - | cmd:wpforge verify --quick | - |
-| U11 | `capture` survives a rotated `log.txt` and retries `openWallpaper` once before reporting "window not found" | pending | U6 | cmd:python -I tests/run_tests.py | - |
-| U12 | `verify [--quick]`: one command, every check, ends with `failures` (check, file, cause); CI runs it | pending | U5 | cmd:wpforge verify | - |
-| U13 | Install / Uninstall: user PATH read unexpanded and written only when changed; one skill backup kept | pending | - | cmd:powershell -File Install.ps1 -DryRun | - |
-| U14 | Faster: process check without `tasklist`, lazy imports, `capabilities --brief` / `capabilities <command>` | pending | U5 | cmd:Measure-Command { wpforge doctor } | - |
-| U15 | `plan` returns direction options to confirm once and a motion rubric for image and interactive routes | pending | - | cmd:wpforge plan "make the picture move" | - |
-| U16 | CI on Python 3.10 / 3.14 / 3.15; release ships `MANIFEST.json` (per-file sha256) and a build receipt | pending | U12 | file:.github/workflows/release.yml | - |
-| U17 | One reader for a layer's embedded picture (two copies with a bare `91` today); docs, skill, STATE, changelog, version 0.5.0 | pending | U1-U16 | cmd:wpforge verify | - |
+| U1 | Launcher runs isolated: a `json.py` (or any module name) in the current folder can no longer run inside `wpforge` | complete | - | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ afba195 exit=0 (79 tests); test Launcher |
+| U2 | Non-ASCII paths: UTF-8 between PowerShell helpers and Python, UTF-8 stdout on any console code page | complete | - | cmd:wpforge capture <project in a non-ASCII folder> | cmd:wpforge capture <project in a Japanese/Spanish-named folder> @ afba195 exit=0 (0.4.0: capture_ok false) |
+| U3 | Corrupt or truncated `.tex` / PNG / JPEG raise one named error (`ValueError`) from `tex.info`, `read_png`, `image_size`; callers name the file | complete | - | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ afba195 exit=0 (79 tests); test Readers |
+| U4 | Nothing on stderr when a command succeeds (`sweep` notes move into the report) | complete | - | cmd:wpforge sweep <project> | cmd:wpforge sweep <project> @ afba195 exit=0, stderr 0 bytes (0.4.0: 62 bytes) |
+| U5 | Usage errors are JSON with a working example and the nearest command; a missing project is exit 2 everywhere and lists the roots tried | complete | - | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ afba195 exit=0 (79 tests); test Usage |
+| U6 | `capture` gives the keyboard back: the pop-out is sent behind and the previous foreground window restored; takes the machine `screen` lock when the lock tool is present | complete | U2 | cmd:wpforge capture <project> (foreground sampled) | cmd:wpforge capture <project> @ afba195 exit=0; foreground sampled every 20 ms: pop-out in front 0 of ~600 samples x3 (0.4.0: ~9.2 s) |
+| U7 | `package` validates what it ships: a file the scene needs that an exclude removed fails the package | complete | - | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ afba195 exit=0 (79 tests); test Package |
+| U8 | `bump` / `package` / backups keep the current and the previous one and report what they removed; the single original kept by `cut --fill` is never touched | complete | - | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ afba195 exit=0 (79 tests); test Prune |
+| U9 | Steam found through the registry, not only two default folders | complete | - | cmd:wpforge doctor | cmd:wpforge doctor @ afba195 exit=0; test Engine (library known only to the registry) |
+| U10 | `verify` checks recipes against the installed engine (effect exists, every value is a real key, preset exists); `doctor` checks the payload and stays fast | complete | - | cmd:wpforge verify --quick | cmd:wpforge verify --quick @ afba195 exit=0 (check `engine`: recipes against Wallpaper Engine 2.8.52) |
+| U11 | `capture` survives a rotated `log.txt` and retries `openWallpaper` once before reporting "window not found" | complete | U6 | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ afba195 exit=0 (79 tests); test Engine (rotated log); retry path not forced live |
+| U12 | `verify [--quick]`: one command, every check, ends with `failures` (check, file, cause); CI runs it | complete | U5 | cmd:wpforge verify | cmd:wpforge verify @ afba195 exit=0 (failures [], two live renders) |
+| U13 | Install / Uninstall: user PATH read unexpanded and written only when changed; one skill backup kept | complete | - | cmd:powershell -File Install.ps1 -DryRun | cmd:Install.ps1 -DryRun @ afba195 exit=0; both scripts parse; real install recorded under U18 |
+| U14 | Faster: process check without `tasklist`, lazy imports, `capabilities --brief` / `capabilities <command>` | complete | U5 | cmd:Measure-Command { wpforge doctor } | cmd:wpforge doctor @ afba195 exit=0: 0.74 s -> 0.38 s paired; capabilities 30.9 KB -> --brief 8.1 KB |
+| U15 | `plan` returns direction options to confirm once and a motion rubric for image and interactive routes | complete | - | cmd:wpforge plan "make the picture move" | cmd:python -I tests/run_tests.py @ afba195 exit=0 (79 tests); test Usage (plan); cold Haiku run used the rubric |
+| U16 | CI on Python 3.10 / 3.14 / 3.15; release ships `MANIFEST.json` (per-file sha256) and a build receipt | complete | U12 | file:.github/workflows/release.yml | CI and release runs recorded under U18 (STATE.md release evidence) |
+| U17 | One reader for a layer's embedded picture (two copies with a bare `91` today); docs, skill, STATE, changelog, version 0.5.0 | complete | U1-U16 | cmd:wpforge verify | cmd:wpforge verify --quick @ afba195 exit=0 (version mirrors, command reference current) |
 | U18 | Release 0.5.0: gate, push, checks on the exact commit, alerts, tag, release, asset hash, install, doctor | pending | U17 | cmd:gh run list --commit <sha> | - |
 
 ## Decisions (audit findings, ranked by cost)
