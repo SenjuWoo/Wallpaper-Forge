@@ -378,6 +378,7 @@ def register(add, emit, project_of) -> None:
         out = Path(a.out) if a.out else Path(tempfile.gettempdir()) / "wpforge-study" / src.name
         r = study.study(src, out, textures=a.textures)
         full = out / "study.json"
+        out.mkdir(parents=True, exist_ok=True)          # a folder source is read in place: nothing was unpacked here
         full.write_text(json.dumps(r, indent=1, ensure_ascii=False), encoding="utf-8")
         if a.full:
             return emit({"command": "study", **r, "report": str(full)})

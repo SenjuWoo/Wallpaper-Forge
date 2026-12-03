@@ -292,6 +292,18 @@ class GatesAndPackaging(unittest.TestCase):
             wide = new_project(Path(tempfile.mkdtemp(dir=d)), w=2560, h=1440)
             self.assertEqual(cli._window_size(wide, None, None), (1920, 1080, None))
 
+    def test_study_of_a_project_folder_writes_its_report(self):
+        import contextlib
+        import io
+        from wpforge import cli
+        with tempfile.TemporaryDirectory() as d:
+            proj = new_project(Path(d))
+            out = Path(d) / "not" / "there" / "yet"
+            with contextlib.redirect_stdout(io.StringIO()) as buf:
+                code = cli.main(["study", str(proj), "--out", str(out)])
+            self.assertEqual(code, 0, buf.getvalue())
+            self.assertTrue((out / "study.json").is_file())
+
     def test_mask_name_is_accepted_as_typed(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)

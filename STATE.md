@@ -23,7 +23,7 @@
 - CI (Windows + Ubuntu, Python 3.10/3.13/3.14), reproducible release workflow, Dependabot, issue/PR templates.
 
 ## Evidence (0.4.0, 2026-12-03, Wallpaper Engine 2.8.52)
-- structural: offline suite 62 OK; `template-check` ok; `gen_docs.py --check` ok.
+- structural: offline suite 63 OK; `template-check` ok; `gen_docs.py --check` ok.
 - compile + render (live captures of scratch projects): image layer with embedded PNG, masked stock effects, flow map,
   particle presets, all 16 library scripts, text/clock, user-property bindings (layer, effect value, script option), a
   script on an effect value, additive light layer, a cut sprite with patched hole, web project. A deliberately broken
