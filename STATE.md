@@ -3,7 +3,7 @@
 - **Version**: 0.2.0 (source of truth `src/wpforge/__init__.py`)
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
-- **Last known good**: see the latest GitHub release / git tag; previous local tags `v0.1.0`, `v0.1.1`.
+- **Last known good**: `v0.2.0` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.2.0).
 - **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder. Tests: `python -I tests/run_tests.py`.
 - **Install/update**: `git pull`, then `.\Install.ps1` (tests, agent skill, PATH).
 - **Docs**: `python tools/gen_docs.py` regenerates `docs/COMMANDS.md`; `--check` fails when it is stale.
@@ -24,6 +24,12 @@
   desktop and confirmed by eye.
 - package reproducible (identical sha256 on rebuild); runtime files only.
 - not exercised: hours on the desktop, multi-monitor, GPU load measurement.
+
+## Release evidence (v0.2.0, commit 3a4704d)
+- CI `ci` run 47047062677: 6/6 jobs green (Windows + Ubuntu x Python 3.10/3.13/3.14); CodeQL default setup
+  (actions, python) green; open Dependabot / code-scanning / secret-scanning alerts: 0; code quality: unavailable (404).
+- `release` run 47047238026 green: archive built twice and identical; downloaded `wallpaper-forge-v0.2.0.zip`
+  (270334 bytes, sha256 132c5801...8678f) passes `sha256sum -c SHA256SUMS` and matches GitHub's asset digest.
 
 ## Next / open
 - Image-layer import (textures) so image scenes do not need the Wallpaper Engine editor.
