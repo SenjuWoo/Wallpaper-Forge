@@ -431,7 +431,7 @@ def _capture(inst, project: Path, entry: Path, out_dir: Path, frames: int, inter
     proj_s = str(project).replace("\\", "/").lower()
     relevant = [t for i, t in log_entries(log_lines) if proj_s in t.replace("\\", "/").lower() or t in shader_errors
                 or (i is not None and i not in known)]
-    focus = {"untouched": "the pop-out never took the keyboard", "restored": "the pop-out took the keyboard and it was handed straight back",
+    focus = {"untouched": "your window kept the keyboard (the pop-out never took it)", "restored": "the pop-out took the keyboard and it was handed straight back",
              "taken": "the pop-out kept the keyboard (Windows refused to hand it back): click your window"}.get(res.get("focus"), res.get("focus"))
     return {"ok": not shader_errors, "shader_errors": shader_errors, "window": title, "size": [width, height], "frames": shots,
             "log": relevant, "we_started": started, "closed": bool(res["closed"]), "sheet": res.get("sheet"),

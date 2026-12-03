@@ -36,7 +36,7 @@
 - isolation: `verify --quick` run from a folder holding `json.py`, `argparse.py` and `wpforge.py` that exit on import
   passes (test `Launcher`); in 0.4.0 `doctor` died there.
 - numbers (same machine, same hour, 0.4.0 -> 0.5.0): `doctor` 0.74 s -> 0.38 s; `--help` 0.28 s -> 0.28 s; command list an
-  agent reads 30.9 KB (`capabilities`) -> 5.6 KB (`capabilities --brief`); one live capture 16.5 s -> 16.1 s; full gate
+  agent reads 30.9 KB (`capabilities`) -> 8.1 KB (`capabilities --brief`, examples included); one live capture 16.5 s -> 16.1 s; full gate
   = one command, 43 s with two live renders.
 - not exercised: cursor, click and audio reactions, hours on the desktop, multi-monitor, GPU load; the screen lock
   against a second real agent (only against a lock held by hand); Python 3.15 locally (CI runs it); `Uninstall.ps1`

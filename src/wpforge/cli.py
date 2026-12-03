@@ -107,7 +107,7 @@ def cmd_capabilities(a) -> int:
             if a.name and name != a.name:
                 continue
             if a.brief:
-                cmds.append({"command": name, "help": sp.description})
+                cmds.append({"command": name, "help": sp.description, "example": EXAMPLES.get(name)})
                 continue
             opts = []
             for o in sp._actions:

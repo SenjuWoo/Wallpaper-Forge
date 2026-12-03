@@ -236,7 +236,8 @@ def add_effect(project: Path, assets: Path, layer: str, effect: str, values: dic
     entry = {"file": f"effects/{effect}/effect.json", "id": oid, "name": "", "passes": passes, "visible": True}
     obj.setdefault("effects", []).append(entry)
     P.write_json(sp, scene)
-    return {"layer": obj.get("name"), "effect": effect, "id": oid, "values": values, "mask": mask, "cost": info["cost"],
+    return {"layer": obj.get("name"), "effect": effect, "id": oid, "values": values, "mask": mask,
+            "textures": {str(k): v for k, v in (textures or {}).items()}, "cost": info["cost"],
             "defaults_used": {k: v.get("default") for k, v in info["params"].items() if k not in values},
             "copied": copied, "warnings": warnings}
 

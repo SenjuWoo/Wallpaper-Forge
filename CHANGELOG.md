@@ -33,7 +33,7 @@ Owner audit: right on any path, silent when it works, leaves your keyboard alone
   and a live render of every template when Wallpaper Engine is there. For a project: validate, capture, gate, review.
   It ends with a `failures` list (check, cause, fix) and says which evidence tiers ran. `--quick` is the offline part
   in under half a second; CI runs it.
-- **`capabilities --brief`** (every command with one line and an example, a sixth of the full listing) and
+- **`capabilities --brief`** (every command with one line and an example, a quarter of the full listing) and
   **`capabilities <command>`** (one command's options). Every command has a working example in `--help`, in
   `capabilities` and in `docs/COMMANDS.md`.
 - **`plan` asks about direction once and states how motion is judged.** Picture and interaction routes print

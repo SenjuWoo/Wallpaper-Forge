@@ -252,7 +252,9 @@ def review(project: Path, assets: Path | None = None) -> dict:
     check("depth_or_interaction", depth or scripts > 0,
           "depth (mouse parallax across layers, a slow camera drift) or a reaction to the cursor, the clock or music is what "
           "separates a wallpaper from a looping picture",
-          "wpforge recipes  (see `looks` and `interactions`: camera-drift, mouse-parallax, cursor-light, lean, poke)", "showpiece")
+          "wpforge recipes  (see `looks` and `interactions`: camera-drift, mouse-parallax, cursor-light, lean, poke). "
+          "When the request asks for a still camera and no interaction, leave this open and say so: `alive` with every "
+          "region moving is the finished level for that brief", "showpiece")
     checks.append({"id": "interaction", "pass": cursor_scripts > 0, "weight": "optional",
                    "why": f"{cursor_scripts} layer(s) react to the cursor" if cursor_scripts else
                           "nothing reacts to the cursor or a click (optional, but it is what people remember): "
@@ -306,7 +308,9 @@ def review(project: Path, assets: Path | None = None) -> dict:
                   "barely moving: " + ", ".join(f"{r['effect']} (effect {r['id']}, {r['mask']})" for r in dead) +
                   ". Open the mask overlay: is it on the right thing? If yes, raise the strength by a third "
                   "(remove --effect <id>, add-effect again with --set); effects that only change light (pulse, glitter) "
-                  "can read low here and still be right - look at the sheet", "showpiece")
+                  "can read low here and still be right - look at the sheet. So can a pale, even region (clouds, haze, "
+                  "fog): its pixels barely change however far they travel - raise the speed before the strength and judge "
+                  "it on motion.jpg", "showpiece")
         if cov is not None and n >= 1 and cov < 0.25:
             todo.append(f"motion covers {cov:.0%} of the picture; unless the scene is meant to be calm, look at motion.jpg and "
                         "bring the still areas to life (particles reach where masks do not)")
