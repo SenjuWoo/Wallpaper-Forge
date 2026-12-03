@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1] - 2026-12-03
+- Lesson `docs/lessons/beach-nothing-to-see-here.md`: turning an illustration into an interactive OLED web wallpaper.
+  Covers outpainting to 16:9 without a visible patchwork (low-frequency harmonize, narrow SD repair windows, LAB +
+  grain unify), keeping one sea and one swell direction, a GIMP finishing pass over the gimp-mcp socket, soft-body
+  physics, mouse/hover interaction, night lights, generated sound kept in sync from JS, and scripted-input captures.
+  The agent skill points to it.
+
 ## [0.3.0] - 2026-12-03
 - New `tex` command: write `.tex` textures from a PNG (`tex image`) or an mp4 video texture (`tex video`, checks for
   H.264 yuv420p with ffprobe when installed) and read a `.tex` header (`tex info`).
