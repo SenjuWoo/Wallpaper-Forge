@@ -1,0 +1,40 @@
+name: Bug report
+description: Something in wpforge did not work
+labels: [bug]
+body:
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      description: The exact wpforge command you ran.
+      placeholder: wpforge capture my_wallpaper --frames 4
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: JSON output
+      description: Paste the JSON the command printed. Remove personal paths if you like.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: "`wpforge doctor` shows both: forge version and Wallpaper Engine version."
+      placeholder: wpforge 0.2.0, Wallpaper Engine 2.8.52, Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Wallpaper Engine log.txt lines (shader problems)
+      description: Lines mentioning your effect from `<Wallpaper Engine>/log.txt`.
+      render: text

@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "routes": [
+    {
+      "id": "procedural-shader",
+      "match": ["shader", "procedural", "animated", "abstract", "oled", "aurora", "glow", "neon", "particles", "waves", "lines", "galaxy", "space", "minimal"],
+      "summary": "Procedural scene wallpaper: one full-canvas solid layer with a project-local GLSL effect. Smallest file size, crisp at any resolution, full OLED control.",
+      "steps": [
+        "wpforge templates  (pick the closest; oled-aurora for OLED showpieces, shader-starter for a blank start)",
+        "wpforge new <name> --template <id> [--width 2560 --height 1440]  (or --into <existing project folder>)",
+        "edit <project>/shaders/effects/<effect>.frag; keep material keys in sync with project properties",
+        "wpforge validate <project>",
+        "wpforge capture <project> --preview  (real WE render, OLED gate, preview.jpg)",
+        "wpforge bump <project> <x.y.z> --note ... ; wpforge package <project>"
+      ],
+      "facts": ["layer.solid", "effect.local", "shader.annotation", "binding.user", "shader.dialect", "shader.hlsl_keywords", "log.errors"],
+      "avoid": ["Shadertoy idioms (fract, texture2D, gl_FragCoord, iTime)", "HLSL keywords as variable names (line, point, ...)", "unbounded loops", "letting glows fade to 1/255 instead of 0 on OLED"]
+    },
+    {
+      "id": "image-scene",
+      "match": ["image", "photo", "picture", "artwork", "parallax", "character", "anime", "layer", "puppet"],
+      "summary": "Image-based scene: import textures as layers and animate with built-in effects (waterwaves, shake, foliagesway, pulse, scroll). The forge does not yet import images; use the WE editor or the wallpaper-engine MCP for texture import, then wpforge validate/capture/package.",
+      "steps": ["import images in the WE editor (or MCP import_image/add_layer)", "wpforge validate <project>", "wpforge capture <project> --preview", "wpforge package <project>"],
+      "facts": ["project.json", "effect.entry", "capture.printwindow"],
+      "avoid": ["claiming a look without a capture", "large uncompressed textures at 4K"]
+    },
+    {
+      "id": "web-video",
+      "match": ["web", "html", "javascript", "video", "mp4", "webgl"],
+      "summary": "Web or video wallpapers are out of this forge's scope (v0.1). Scenes are the efficient route: lower GPU/CPU than a browser wallpaper.",
+      "steps": ["prefer a scene with a procedural effect", "otherwise build in the WE editor"],
+      "facts": ["cli.popout"],
+      "avoid": ["CEF web wallpapers for always-on OLED use (higher power)"]
+    },
+    {
+      "id": "apply-publish",
+      "match": ["apply", "set", "desktop", "publish", "workshop", "upload", "share"],
+      "summary": "Applying changes the user's desktop wallpaper and publishing uploads to Steam: both are explicit, separate actions.",
+      "steps": ["wpforge apply <project> --monitor 0  (only when asked)", "publish from the WE editor (Share Wallpaper on Workshop) after the user confirms"],
+      "facts": ["cli.desktop"],
+      "avoid": ["applying or publishing as a side effect of a build"]
+    }
+  ]
+}

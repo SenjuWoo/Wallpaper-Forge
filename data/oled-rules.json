@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "provenance": "OLED panel behaviour: self-emissive pixels are fully off at RGB 0 (no backlight), power and auto-brightness-limiting scale with average picture level, and long static bright content ages subpixels unevenly (burn-in). Thresholds are this forge's design choices for an always-on wallpaper, not vendor numbers.",
+  "thresholds": {
+    "min_true_black_ratio": 0.55,
+    "max_apl": 0.12,
+    "min_motion": 0.05,
+    "max_static_bright_fraction": 0.01
+  },
+  "design_rules": [
+    "Background is RGB 0 exactly: set scene clearcolor 0 0 0, solid layer colour 0 0 0, and cut glows to zero with a threshold instead of letting tails fade to 1/255.",
+    "Dither only where a pixel is already lit; dithering black lifts it off and wastes the OLED advantage.",
+    "Nothing bright stays put: drift, orbit or fade every lit element over minutes; no static logos, clocks or UI unless they move.",
+    "Keep average picture level low (<= 12%); OLED auto brightness limiting dims the whole screen as APL rises.",
+    "Avoid large flat white or saturated blue areas; blue subpixels age fastest.",
+    "Bloom and HDR off unless a capture proves blacks stay at 0.",
+    "Bound every shader loop by a constant: the shader runs per pixel at 2560x1440 all day."
+  ]
+}

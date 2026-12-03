@@ -1,0 +1,56 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Tests
+        run: python -I tests/run_tests.py
+      - name: Tag matches the forge version
+        run: |
+          v=$(PYTHONPATH=src python -c "import wpforge;print(wpforge.__version__)")
+          test "v$v" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME != version $v"; exit 1; }
+      - name: Build reproducible archive (twice, must match)
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          name="wallpaper-forge-${GITHUB_REF_NAME}.zip"
+          git archive --format=zip --prefix=wallpaper-forge/ -o "dist/$name" "$GITHUB_REF_NAME"
+          git archive --format=zip --prefix=wallpaper-forge/ -o "$RUNNER_TEMP/again.zip" "$GITHUB_REF_NAME"
+          cmp "dist/$name" "$RUNNER_TEMP/again.zip"
+          (cd dist && sha256sum "$name" > SHA256SUMS && cat SHA256SUMS)
+      - name: Release notes from CHANGELOG
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          {
+            echo "![Wallpaper Forge](https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/docs/presentation/hero.jpg)"
+            echo
+            awk -v v="$v" 'index($0, "## [" v "]") == 1 {f=1; next} index($0, "## [") == 1 {f=0} f' CHANGELOG.md
+            echo
+            echo "Install: download the zip, extract, run \`Install.ps1\` (or clone and run it). Verify with \`SHA256SUMS\`."
+          } > notes.md
+          cat notes.md
+          test "$(grep -c '^- ' notes.md)" -gt 0
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          name: Wallpaper Forge ${{ github.ref_name }}
+          body_path: notes.md
+          files: |
+            dist/wallpaper-forge-${{ github.ref_name }}.zip
+            dist/SHA256SUMS

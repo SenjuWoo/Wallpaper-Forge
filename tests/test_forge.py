@@ -1,0 +1,256 @@
+"""Offline suite: no Wallpaper Engine needed. Runtime capture is exercised by `wpforge capture` (separate evidence tier)."""
+import io
+import json
+import re
+import sys
+import tempfile
+import unittest
+import zipfile
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from wpforge import __version__, capture, cli, oled, project as P, shader, templates as T, validate as V  # noqa: E402
+
+
+def run_cli(*args):
+    buf = io.StringIO()
+    with redirect_stdout(buf), redirect_stderr(io.StringIO()):
+        code = cli.main(list(args))
+    out = buf.getvalue()
+    return code, (json.loads(out) if out.strip().startswith("{") else out)
+
+
+class VersionMirrors(unittest.TestCase):
+    def test_pyproject_matches(self):
+        text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertEqual(re.search(r'^version\s*=\s*"([^"]+)"', text, re.M).group(1), __version__)
+
+    def test_changelog_top_entry(self):
+        text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertEqual(re.search(r"^## \[?(\d+\.\d+\.\d+)", text, re.M).group(1), __version__)
+
+    def test_state_mentions_version(self):
+        self.assertIn(__version__, (ROOT / "STATE.md").read_text(encoding="utf-8"))
+
+    def test_companion_manifest(self):
+        m = json.loads((ROOT / "uabs-companion.json").read_text(encoding="utf-8"))
+        self.assertEqual(m["schema"], 1)
+        for marker in m["entry"]["markers"]:
+            self.assertTrue((ROOT / marker).is_file(), marker)
+
+
+class ShaderLint(unittest.TestCase):
+    def test_hlsl_keyword_identifier(self):
+        r = shader.lint("void main() { float line = 1.0; gl_FragColor = vec4(line); }")
+        self.assertTrue(any("line" in e for e in r["errors"]))
+
+    def test_glsl_isms(self):
+        r = shader.lint("void main() { float a = fract(1.5); gl_FragColor = texture2D(s, v); }")
+        self.assertEqual(len([e for e in r["errors"] if "frac" in e or "texSample2D" in e]), 2)
+
+    def test_unbounded_loop(self):
+        r = shader.lint("uniform float n; void main() { for (int i = 0; i < n; i++) {} gl_FragColor = vec4(1); }")
+        self.assertTrue(any("loop bound" in e for e in r["errors"]))
+
+    def test_clean(self):
+        r = shader.lint("void main() { for (int i = 0; i < 4; i++) {} gl_FragColor = vec4(frac(1.0)); }")
+        self.assertEqual(r["errors"], [])
+
+    def test_annotations(self):
+        u = shader.parse_uniforms('uniform vec3 g_C; // {"material":"col","type":"color","default":"1 0 0"}')
+        self.assertEqual(u[0]["material"], "col")
+        self.assertEqual(u[0]["glsl"], "vec3")
+
+
+class Templates(unittest.TestCase):
+    def test_all_templates_clean(self):
+        ids = [t["id"] for t in T.list_templates()]
+        self.assertIn("oled-aurora", ids)
+        for i in ids:
+            self.assertEqual(T.check(i)["errors"], [], i)
+
+    def test_scaffold_and_validate_each(self):
+        for t in T.list_templates():
+            with tempfile.TemporaryDirectory() as d:
+                r = T.scaffold(t["id"], Path(d) / "p")
+                v = V.validate(Path(d) / "p")
+                self.assertTrue(v["ok"], (t["id"], v["errors"]))
+                scene = P.read_json(Path(d) / "p" / "scene.json")
+                self.assertEqual(scene["general"]["clearcolor"], "0 0 0")
+                csv = scene["objects"][0]["effects"][0]["passes"][0]["constantshadervalues"]
+                for prop in r["properties"]:
+                    self.assertTrue(any(isinstance(v, dict) and v.get("user") == prop for v in csv.values()), prop)
+                self.assertAlmostEqual(csv["aspect"], 2560 / 1440, places=4)
+
+    def test_refuses_overwrite_without_force(self):
+        with tempfile.TemporaryDirectory() as d:
+            T.scaffold("shader-starter", Path(d))
+            with self.assertRaises(FileExistsError):
+                T.scaffold("shader-starter", Path(d))
+            r = T.scaffold("shader-starter", Path(d), force=True)
+            self.assertTrue(Path(r["backup"], "scene.json").is_file())
+
+    def test_keeps_workshop_identity(self):
+        with tempfile.TemporaryDirectory() as d:
+            P.write_json(Path(d) / "project.json", {"workshopid": "123", "title": "x", "type": "scene", "file": "scene.json"})
+            P.write_json(Path(d) / "scene.json", P.base_scene(100, 100))
+            T.scaffold("shader-starter", Path(d))
+            self.assertEqual(P.read_json(Path(d) / "project.json")["workshopid"], "123")
+
+    def test_validate_catches_bad_binding_and_grey_clear(self):
+        with tempfile.TemporaryDirectory() as d:
+            T.scaffold("shader-starter", Path(d))
+            s = P.read_json(Path(d) / "scene.json")
+            s["general"]["clearcolor"] = "0.7 0.7 0.7"
+            s["objects"][0]["effects"][0]["passes"][0]["constantshadervalues"]["bogus"] = {"user": "nope", "value": 1}
+            P.write_json(Path(d) / "scene.json", s)
+            errs = " ".join(V.validate(Path(d))["errors"])
+            self.assertIn("clearcolor", errs)
+            self.assertIn("bogus", errs)
+            self.assertIn("nope", errs)
+
+
+def _stats(zero_frac, mean, grid_val, pixels=1000):
+    hist = [0] * 256
+    hist[0] = int(pixels * zero_frac)
+    hist[200] = pixels - hist[0]
+    return {"stats": {"zero": hist[0], "pixels": pixels, "mean_luma": mean, "hist": hist, "grid": list(grid_val)}}
+
+
+class Oled(unittest.TestCase):
+    def test_pass(self):
+        frames = [_stats(0.8, 10, [0] * 100), _stats(0.8, 10, [5] * 50 + [0] * 50)]
+        g = oled.gate(oled.metrics(frames))
+        self.assertTrue(g["pass"], g)
+
+    def test_static_bright_fails_burn_in(self):
+        frames = [_stats(0.8, 10, [200] * 10 + [0] * 90), _stats(0.8, 10, [200] * 10 + [1] * 90)]
+        g = {c["id"]: c["pass"] for c in oled.gate(oled.metrics(frames))["checks"]}
+        self.assertFalse(g["burn_in"])
+
+    def test_grey_fails_true_black_and_apl(self):
+        frames = [_stats(0.0, 120, [120] * 100), _stats(0.0, 121, [125] * 100)]
+        g = {c["id"]: c["pass"] for c in oled.gate(oled.metrics(frames))["checks"]}
+        self.assertFalse(g["true_black"])
+        self.assertFalse(g["apl"])
+
+    def test_thin_static_line_fails_burn_in(self):
+        # a 1-cell-wide static bright line: the coarse mean grid stays dark, the fine max grid catches it
+        def fr(extra):
+            s = _stats(0.9, 5, [2] * 100)["stats"]
+            s["gridmax"] = [255] * 30 + [extra] * 270
+            return {"stats": s}
+        m = oled.metrics([fr(0), fr(90)])
+        self.assertEqual(m["burn_in_grid"], "gridmax")
+        g = {c["id"]: c["pass"] for c in oled.gate(m)["checks"]}
+        self.assertFalse(g["burn_in"])
+
+    def test_log_scoped_to_project(self):
+        lines = [r"2026: Failed opening: C:/WE/projects/myprojects/test/scene.json",
+                 "2026: ps_5_0 shader shaders/effects/other_fx.frag error:",
+                 r"C:\WE\shaders\effects\other_fx.frag(3,1): error X3000: bad",
+                 r"C:\WE\shaders\effects\mine.frag(9,2): error X3000: bad",
+                 r"2026: Failed parsing C:/x/myproj/scene.json"]
+        got = capture.shader_errors_in(lines, Path("C:/x/myproj"), ["mine"])
+        self.assertEqual(len(got), 2)
+        self.assertTrue(all("mine" in g or "myproj" in g for g in got))
+
+    def test_reversed_smoothstep_warns(self):
+        r = shader.lint("void main() { gl_FragColor = vec4(smoothstep(0.9, 0.2, 0.5)); }")
+        self.assertTrue(any("edge0" in w for w in r["warnings"]))
+
+    def test_log_parsing(self):
+        lines = ["2026-12-03T05:23:08Z, 1: ps_5_0 shader shaders/effects/x.frag error:",
+                 r"C:\x\x.frag(99,8-11): error X3000: syntax error: unexpected token 'line'", "harmless"]
+        self.assertEqual(len(capture.shader_errors_in(lines)), 2)
+
+
+class PackageAndCli(unittest.TestCase):
+    def test_runtime_files_and_reproducible_zip(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "proj"
+            T.scaffold("shader-starter", p)
+            for junk in ("STATE.md", ".wpforge/x.txt", "shaders/blobsSM40/a.dxs", "CHANGELOG.txt"):
+                P.write_text(p / junk, "x")
+            names = {f.relative_to(p).as_posix() for f in P.runtime_files(p)}
+            self.assertIn("scene.json", names)
+            self.assertFalse(any(n.startswith((".wpforge", "shaders/blobs")) or n in ("STATE.md", "CHANGELOG.txt") for n in names))
+            c1, r1 = run_cli("package", str(p), "--out", str(Path(d) / "o1"))
+            c2, r2 = run_cli("package", str(p), "--out", str(Path(d) / "o2"))
+            self.assertEqual((c1, c2), (0, 0))
+            self.assertEqual(r1["sha256"], r2["sha256"])
+            with zipfile.ZipFile(r1["zip"]) as z:
+                self.assertNotIn("STATE.md", z.namelist())
+
+    def test_bump_snapshots(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "proj"
+            T.scaffold("shader-starter", p)
+            c, r = run_cli("bump", str(p), "1.0.0", "--note", "first")
+            self.assertEqual(c, 0, r)
+            self.assertTrue((p / ".wpforge/releases/1.0.0/scene.json").is_file())
+            self.assertIn("1.0.0", (p / "CHANGELOG.txt").read_text())
+            self.assertEqual(run_cli("bump", str(p), "1.0.0")[0], 2)   # not above current
+            self.assertEqual(run_cli("bump", str(p), "0.9.0")[0], 2)   # lower
+            self.assertEqual(run_cli("bump", str(p), "bad")[0], 2)
+            (p / ".wpforge/releases/1.1.0.partial").mkdir(parents=True)  # crashed attempt must not block
+            self.assertEqual(run_cli("bump", str(p), "1.1.0")[0], 0)
+
+    def test_nested_zip_not_packaged(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "proj"
+            T.scaffold("shader-starter", p)
+            P.write_text(p / "out" / "old.zip", "x")
+            names = {f.relative_to(p).as_posix() for f in P.runtime_files(p)}
+            self.assertNotIn("out/old.zip", names)
+
+    def test_scaffold_backs_up_project_json_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            P.write_json(Path(d) / "project.json", {"title": "mine", "type": "scene", "file": "scene.json"})
+            r = T.scaffold("shader-starter", Path(d))
+            self.assertTrue(Path(r["backup"], "project.json").is_file())
+
+    def test_capture_missing_project_is_usage(self):
+        with tempfile.TemporaryDirectory() as d:
+            code, r = run_cli("capture", str(Path(d) / "nope"))
+            self.assertIn(code, (2, 3))  # 3 only on a machine without WE
+
+    def test_capabilities_generated(self):
+        c, r = run_cli("capabilities")
+        self.assertEqual(c, 0)
+        names = {x["command"] for x in r["commands"]}
+        self.assertTrue({"doctor", "plan", "new", "validate", "capture", "sweep", "package", "bump", "facts"} <= names)
+        facts = next(x for x in r["commands"] if x["command"] == "facts")
+        self.assertFalse(next(o for o in facts["args"] if o["name"] == "query")["required"])
+
+    def test_plan_routes_oled(self):
+        c, r = run_cli("plan", "cool animated OLED wallpaper 1440p")
+        self.assertEqual((c, r["route"]), (0, "procedural-shader"))
+        self.assertTrue(r["oled_rules"])
+
+    def test_usage_exit(self):
+        self.assertEqual(run_cli()[0], 2)
+        self.assertEqual(run_cli("nonsense")[0], 2)
+
+
+
+class Docs(unittest.TestCase):
+    def test_commands_doc_is_current(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("gen_docs", ROOT / "tools" / "gen_docs.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        current = (ROOT / "docs" / "COMMANDS.md").read_text(encoding="utf-8")
+        self.assertEqual(current, mod.render(), "run: python tools/gen_docs.py")
+
+    def test_public_text_has_no_machine_paths(self):
+        bad = re.compile(r"[A-Za-z]:[\\/](Users|Backup)\b|SteamLibrary", re.I)
+        for f in ROOT.rglob("*"):
+            if f.is_file() and f.suffix in {".md", ".json", ".py", ".yml", ".ps1", ".cmd", ".frag", ".toml"}                     and not {".git", "__pycache__", "tests"} & set(f.parts):
+                self.assertIsNone(bad.search(f.read_text(encoding="utf-8", errors="replace")), str(f))
+
+if __name__ == "__main__":
+    unittest.main()

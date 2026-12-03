@@ -1,0 +1,58 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / py${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.10", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Offline test suite
+        run: python -I tests/run_tests.py
+      - name: Command reference is current
+        run: python -I tools/gen_docs.py --check
+      - name: CLI smoke (scaffold, validate, lint, reproducible package)
+        shell: bash
+        env:
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          wp() { python -m wpforge "$@"; }
+          wp capabilities > /dev/null
+          wp plan "oled aurora wallpaper 1440p" > /dev/null
+          wp template-check
+          proj="$RUNNER_TEMP/smoke"
+          wp new smoke --into "$proj" --title "CI smoke"
+          wp validate "$proj"
+          wp lint "$proj"/shaders/effects/*.frag
+          a=$(wp package "$proj" --out "$RUNNER_TEMP/a" | python -c "import json,sys;print(json.load(sys.stdin)['sha256'])")
+          b=$(wp package "$proj" --out "$RUNNER_TEMP/b" | python -c "import json,sys;print(json.load(sys.stdin)['sha256'])")
+          echo "package sha256 $a / $b"
+          test -n "$a" && test "$a" = "$b"
+      - name: Windows launcher
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: wpforge.cmd capabilities > NUL

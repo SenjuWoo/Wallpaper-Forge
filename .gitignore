@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.wpforge/
+dist/
+*.tmp
+FIELD-REPORTS.md

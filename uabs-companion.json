@@ -1,0 +1,13 @@
+{
+ "schema": 1,
+ "id": "wallpaper-forge",
+ "entry": {
+  "repository": "https://github.com/SenjuWoo/Wallpaper-Forge",
+  "install": "Install.ps1 (checkout is the install; skill + wpforge on PATH)",
+  "markers": ["src/wpforge/cli.py", "wpforge.cmd"],
+  "doctor": ["wpforge", "doctor"],
+  "launchers": ["wpforge.cmd"],
+  "capabilities": ["wpforge", "capabilities"],
+  "platforms": ["windows"]
+ }
+}

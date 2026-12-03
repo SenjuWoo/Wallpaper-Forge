@@ -1,0 +1,25 @@
+{
+  "id": "oled-aurora",
+  "title": "OLED Aurora Silk",
+  "description": "Ribbons of fine light filaments with travelling sparks drifting over a sparse twinkling starfield, on true black. Built for OLED: background pixels stay fully off, every lit element moves, low average brightness. Colours, speed, ribbons, strands, thickness, stars and sparks are adjustable.",
+  "tags": ["Abstract"],
+  "canvas": {"width": 2560, "height": 1440},
+  "clearcolor": "0 0 0",
+  "effect": {"name": "oled_aurora", "frag": "effect.frag", "title": "OLED Aurora Silk"},
+  "layer_name": "aurora",
+  "computed": {"aspect": "aspect"},
+  "fixed": {},
+  "properties": [
+    {"key": "speed", "material": "speed", "label": "Speed", "type": "slider", "min": 0.1, "max": 4, "step": 0.05, "value": 1},
+    {"key": "intensity", "material": "intensity", "label": "Brightness", "type": "slider", "min": 0.1, "max": 2, "step": 0.05, "value": 1},
+    {"key": "ribbons", "material": "ribbons", "label": "Ribbons", "type": "slider", "min": 1, "max": 4, "step": 1, "value": 3},
+    {"key": "strands", "material": "strands", "label": "Strands per ribbon", "type": "slider", "min": 1, "max": 8, "step": 1, "value": 6},
+    {"key": "thickness", "material": "thickness", "label": "Thickness", "type": "slider", "min": 0.3, "max": 3, "step": 0.05, "value": 1},
+    {"key": "stars", "material": "stars", "label": "Stars", "type": "slider", "min": 0, "max": 1, "step": 0.05, "value": 0.5},
+    {"key": "sparkle", "material": "sparkle", "label": "Sparks", "type": "slider", "min": 0, "max": 1, "step": 0.05, "value": 0.6},
+    {"key": "drift", "material": "drift", "label": "Drift", "type": "slider", "min": 0, "max": 1, "step": 0.05, "value": 1},
+    {"key": "colora", "material": "colora", "label": "Colour A", "type": "color", "value": "0 1 0.72"},
+    {"key": "colorb", "material": "colorb", "label": "Colour B", "type": "color", "value": "0.45 0.2 1"},
+    {"key": "colorc", "material": "colorc", "label": "Colour C", "type": "color", "value": "1 0.18 0.55"}
+  ]
+}

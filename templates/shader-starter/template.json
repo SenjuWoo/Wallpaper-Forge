@@ -1,0 +1,17 @@
+{
+  "id": "shader-starter",
+  "title": "Shader Starter",
+  "description": "Minimal procedural scene: one glowing wave line on true black. Start here for a new shader wallpaper.",
+  "tags": ["Abstract"],
+  "canvas": {"width": 2560, "height": 1440},
+  "clearcolor": "0 0 0",
+  "effect": {"name": "starter_wave", "frag": "effect.frag", "title": "Starter Wave"},
+  "layer_name": "procedural",
+  "computed": {"aspect": "aspect"},
+  "fixed": {},
+  "properties": [
+    {"key": "speed", "material": "speed", "label": "Speed", "type": "slider", "min": 0, "max": 3, "step": 0.01, "value": 0.5},
+    {"key": "colora", "material": "colora", "label": "Colour A", "type": "color", "value": "0 0.8 1"},
+    {"key": "colorb", "material": "colorb", "label": "Colour B", "type": "color", "value": "1 0.2 0.8"}
+  ]
+}
