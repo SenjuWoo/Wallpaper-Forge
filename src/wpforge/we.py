@@ -121,6 +121,17 @@ def log_tail_since(inst: WEInstall, offset: int) -> list[str]:
     return [ln for ln in data.decode("utf-8", errors="replace").splitlines() if ln.strip()]
 
 
+def log_tail_before(inst: WEInstall, offset: int, span: int = 262144) -> list[str]:
+    """The last `span` bytes of log.txt before byte `offset` (what was already there when an action started)."""
+    p = Path(inst.log)
+    if not p.is_file():
+        return []
+    with p.open("rb") as f:
+        f.seek(max(0, offset - span))
+        data = f.read(min(span, offset))
+    return data.decode("utf-8", errors="replace").splitlines()[1:]
+
+
 def log_size(inst: WEInstall) -> int:
     p = Path(inst.log)
     return p.stat().st_size if p.is_file() else 0

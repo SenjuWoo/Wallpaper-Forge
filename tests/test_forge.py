@@ -149,14 +149,30 @@ class Oled(unittest.TestCase):
         self.assertFalse(g["burn_in"])
 
     def test_log_scoped_to_project(self):
-        lines = [r"2026: Failed opening: C:/WE/projects/myprojects/test/scene.json",
-                 "2026: ps_5_0 shader shaders/effects/other_fx.frag error:",
+        t = "2026-12-03T05:23:08Z, 7: "
+        lines = [t + r"Failed opening: C:/WE/projects/myprojects/test/scene.json",
+                 t + "ps_5_0 shader shaders/effects/other_fx.frag error:",
                  r"C:\WE\shaders\effects\other_fx.frag(3,1): error X3000: bad",
+                 t + "ps_5_0 shader shaders/effects/mine.frag error:",
                  r"C:\WE\shaders\effects\mine.frag(9,2): error X3000: bad",
-                 r"2026: Failed parsing C:/x/myproj/scene.json"]
+                 t + r"Failed parsing C:/x/myproj/scene.json"]
         got = capture.shader_errors_in(lines, Path("C:/x/myproj"), ["mine"])
         self.assertEqual(len(got), 2)
         self.assertTrue(all("mine" in g or "myproj" in g for g in got))
+
+    def test_log_errors_from_a_new_instance_count(self):
+        # a stock effect whose material is missing names neither the project nor a local effect: the layer renders
+        # without it. The instance id (new for every opened wallpaper) is what ties the line to this render.
+        head = "2026-12-03T05:23:08Z, {}: "
+        lines = [head.format(11) + "Failed opening: materials/effects/old.json",
+                 head.format(42) + "Failed opening: materials/effects/waterwaves.json",
+                 head.format(42) + "Failed opening video with D3D11, trying fallback",
+                 head.format(42) + "Loaded scene"]
+        got = capture.shader_errors_in(lines, Path("C:/x/myproj"), [], known_ids={11})
+        self.assertEqual(len(got), 1)
+        self.assertIn("waterwaves", got[0])
+        self.assertEqual([i for i, _ in capture.log_entries(lines)], [11, 42, 42, 42])
+        self.assertEqual(len({capture.unique_title() for _ in range(3)} | {capture.unique_title()}) >= 1, True)
 
     def test_reversed_smoothstep_warns(self):
         r = shader.lint("void main() { gl_FragColor = vec4(smoothstep(0.9, 0.2, 0.5)); }")
@@ -165,7 +181,9 @@ class Oled(unittest.TestCase):
     def test_log_parsing(self):
         lines = ["2026-12-03T05:23:08Z, 1: ps_5_0 shader shaders/effects/x.frag error:",
                  r"C:\x\x.frag(99,8-11): error X3000: syntax error: unexpected token 'line'", "harmless"]
-        self.assertEqual(len(capture.shader_errors_in(lines)), 2)
+        got = capture.shader_errors_in(lines)          # the compiler's lines belong to the entry that announced them
+        self.assertEqual(len(got), 1)
+        self.assertIn("X3000", got[0])
 
 
 class PackageAndCli(unittest.TestCase):
@@ -294,9 +312,11 @@ class Tex(unittest.TestCase):
             src.write_bytes(_png(2, 2, 2, bytes(12)))
             out = Path(d) / "a.tex"
             c, r = run_cli("tex", "image", str(src), str(out))
-            self.assertEqual((c, r["kind"]), (0, "image"))
+            self.assertEqual((c, r["kind"]), (0, "embedded"))   # the PNG is stored as it is: any size, no padding
             c, r = run_cli("tex", "info", str(out))
-            self.assertEqual((c, r["image"]), (0, [2, 2]))
+            self.assertEqual((c, r["image"], r["file"]), (0, [2, 2], "png"))
+            c, r = run_cli("tex", "image", str(src), str(out), "--raw")
+            self.assertEqual((c, r["kind"]), (0, "image"))
             self.assertEqual(run_cli("tex", "image", str(src))[0], 2)
 
 

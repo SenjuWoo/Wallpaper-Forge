@@ -117,6 +117,58 @@ def image_tex(w: int, h: int, rgba: bytes) -> tuple[bytes, dict]:
     return head + rgba, {"kind": "image", "image": [w, h], "texture": [tw, th], "padded": (tw, th) != (w, h)}
 
 
+# FreeImage format ids the engine accepts for an image file stored as-is inside TEXB0004 (seen in stock and Workshop
+# textures: 13 PNG, 2 JPEG; 17 TARGA is the id FreeImage gives the one TGA the stock effects ship).
+FIF = {"png": 13, "jpg": 2, "tga": 17}
+FLAG_CLAMP = 2        # TEXI flags bit 1: clamp uvs at the edge. 0 = repeat (tiling noise and normal maps use 0)
+
+
+def image_size(data: bytes) -> tuple[str, int, int]:
+    """(kind, width, height) of a PNG or JPEG file without decoding it."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        w, h = struct.unpack(">II", data[16:24])
+        return "png", w, h
+    if data[:2] == b"\xff\xd8":
+        i = 2
+        while i + 9 < len(data):
+            if data[i] != 0xFF:
+                i += 1
+                continue
+            m = data[i + 1]
+            if m in (0xD8, 0x01) or 0xD0 <= m <= 0xD7:
+                i += 2
+                continue
+            n = struct.unpack(">H", data[i + 2:i + 4])[0]
+            if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):
+                h, w = struct.unpack(">HH", data[i + 5:i + 9])
+                return "jpg", w, h
+            i += 2 + n
+        raise ValueError("JPEG without a frame header")
+    raise ValueError("not a PNG or JPEG (convert it first, e.g. `magick in.webp out.png`)")
+
+
+def embedded_tex(data: bytes, clamp: bool = True) -> tuple[bytes, dict]:
+    """A PNG or JPEG file stored as-is in a .tex (TEXB0004 with a FreeImage format id): the engine decodes it at load.
+
+    This is what the editor writes for imported images: any size, no padding, the file's own compression. Verified in
+    Wallpaper Engine 2.8.52 as an image-layer texture (JPEG 1600x640, PNG 1920x1080) and as an effect mask (PNG).
+      TEXV0005 TEXI0001, int32 format 0, flags, w, h, w, h, 4 bytes 00 00 00 ff, TEXB0004,
+      int32 imageCount 1, freeImageFormat, 0, mipCount 1, then w, h, lz4 0, rawSize 0, fileSize, file bytes.
+    """
+    kind, w, h = image_size(data)
+    head = MAGIC_V + MAGIC_I + struct.pack("<6i", 0, FLAG_CLAMP if clamp else 0, w, h, w, h) + b"\x00\x00\x00\xff"
+    head += b"TEXB0004\0" + struct.pack("<4i", 1, FIF[kind], 0, 1) + struct.pack("<5i", w, h, 0, 0, len(data))
+    return head + data, {"kind": "embedded", "file": kind, "image": [w, h], "texture": [w, h], "padded": False}
+
+
+def mask_tex(w: int, h: int, gray: bytes) -> bytes:
+    """One byte per pixel (format 9, R8), rows top to bottom: the format the editor writes for painted effect masks."""
+    if len(gray) != w * h:
+        raise ValueError("mask size does not match w*h")
+    head = MAGIC_V + MAGIC_I + struct.pack("<6i", 9, FLAG_CLAMP, w, h, w, h) + b"\x00\x00\x00\xff"
+    return head + b"TEXB0004\0" + struct.pack("<4i", 1, -1, 0, 1) + struct.pack("<5i", w, h, 0, len(gray), len(gray)) + gray
+
+
 def video_tex(mp4: bytes, w: int, h: int) -> tuple[bytes, dict]:
     """mp4 bytes -> .tex bytes (video texture)."""
     if mp4[4:8] != b"ftyp":
@@ -136,6 +188,13 @@ def info(data: bytes) -> dict:
     if flags & FLAG_VIDEO and block == "TEXB0004":
         n = struct.unpack_from("<i", data, 87)[0]
         r.update(kind="video", mp4_bytes=n, complete=len(data) == 91 + n, mp4_ok=data[95:99] == b"ftyp")
+    elif block == "TEXB0004" and struct.unpack_from("<i", data, 59)[0] != -1:
+        fif, _, mips, w, h, _, _, size = struct.unpack_from("<8i", data, 59)
+        r.update(kind="embedded", file={v: k for k, v in FIF.items()}.get(fif, f"fif{fif}"), mips=mips, mip0=[w, h],
+                 data_bytes=size, complete=len(data) >= 91 + size)
+    elif block == "TEXB0004":
+        _, _, mips, w, h, lz4, raw, size = struct.unpack_from("<8i", data, 59)
+        r.update(kind="image", mips=mips, mip0=[w, h], lz4=bool(lz4), data_bytes=size, complete=len(data) >= 91 + size)
     elif block == "TEXB0002":
         cnt, mips, w, h, lz4, raw, size = struct.unpack_from("<7i", data, 55)
         r.update(kind="image", images=cnt, mips=mips, mip0=[w, h], lz4=bool(lz4), data_bytes=size,

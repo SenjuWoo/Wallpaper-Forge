@@ -15,5 +15,24 @@
     "Avoid large flat white or saturated blue areas; blue subpixels age fastest.",
     "Bloom and HDR off unless a capture proves blacks stay at 0.",
     "Bound every shader loop by a constant: the shader runs per pixel at 2560x1440 all day."
-  ]
+  ],
+  "scene": {
+    "min_motion_coverage": 0.1,
+    "min_changed_share": 0.01,
+    "measured_with": "wpforge capture --frames 6 --interval 1000 at 1920x1080; a pixel counts as changed when its luma moves by more than 8/255; coverage = share of 64x36 cells in which more than 2% of pixels changed",
+    "reference": {
+      "what": "7 animated Workshop scenes (illustration + effects + particles, video + overlays, real-time simulation), Wallpaper Engine 2.8.52",
+      "motion_coverage": [
+        0.41,
+        1.0
+      ],
+      "motion_coverage_median": 0.9,
+      "changed_share": [
+        0.085,
+        0.63
+      ],
+      "calm_example": "a quiet room scene with a clock measured coverage 0.04 and changed share 0.009: calm on purpose is fine, but say so"
+    },
+    "reason": "A lit illustration cannot be gated on black level. What separates a living wallpaper from a still image with a wobble is how much of the picture moves; the floor only rejects a still, the reference range is what to aim for."
+  }
 }

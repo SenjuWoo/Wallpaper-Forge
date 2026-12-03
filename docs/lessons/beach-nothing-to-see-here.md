@@ -158,8 +158,10 @@ Generated locally (AssetForge `audio-sfx` / `audio-voice`), trimmed and loop-cro
   (`window.X_MOUSE`, `window.X_AUDIO`) or calls `wallpaperPropertyListener.applyUserProperties`, capture, and restore
   the file in `finally`. That proved clicks, drags, hover sweeps, the crab, the starfish, the trail and a synthetic
   120 BPM beat.
-- Gate trap: `true_black_ratio` counts pixels black in **every** frame. A sweeping beam or lightning visits every
-  pixel, so the gate reads 0.0 with every single frame 40% black. Look at per-frame numbers before "fixing" it.
+- Gate trap: `true_black_ratio` is the share of exact-black pixels in the **worst** frame, so one bright frame (a
+  flash, lightning) sets it. A reading of 0.0 while single frames look 40% black means the frames are not all yours:
+  before 0.4.0 captures shared one window title and could grab another wallpaper's frames. Every capture now has its
+  own window; still open `sheet.jpg` before "fixing" the wallpaper.
 - Sounds: decode every clip in a browser over http and check the console. Real playback in WE stays a by-ear check.
 
 ## Editing a wallpaper like this later

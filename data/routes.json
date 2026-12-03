@@ -1,67 +1,305 @@
 {
-  "schema": 1,
-  "routes": [
-    {
-      "id": "procedural-shader",
-      "match": ["shader", "procedural", "animated", "abstract", "oled", "aurora", "glow", "neon", "particles", "waves", "lines", "galaxy", "space", "minimal"],
-      "summary": "Procedural scene wallpaper: one full-canvas solid layer with a project-local GLSL effect. Smallest file size, crisp at any resolution, full OLED control.",
-      "steps": [
-        "wpforge templates  (pick the closest; oled-aurora for OLED showpieces, shader-starter for a blank start)",
-        "wpforge new <name> --template <id> [--width 2560 --height 1440]  (or --into <existing project folder>)",
-        "edit <project>/shaders/effects/<effect>.frag; keep material keys in sync with project properties",
-        "wpforge validate <project>",
-        "wpforge capture <project> --preview  (real WE render, OLED gate, preview.jpg)",
-        "wpforge bump <project> <x.y.z> --note ... ; wpforge package <project>"
-      ],
-      "facts": ["layer.solid", "effect.local", "shader.annotation", "binding.user", "shader.dialect", "shader.hlsl_keywords", "log.errors"],
-      "avoid": ["Shadertoy idioms (fract, texture2D, gl_FragCoord, iTime)", "HLSL keywords as variable names (line, point, ...)", "unbounded loops", "letting glows fade to 1/255 instead of 0 on OLED"]
-    },
-    {
-      "id": "image-scene",
-      "match": ["image", "photo", "picture", "artwork", "parallax", "character", "anime", "layer", "puppet"],
-      "summary": "Image-based scene: import textures as layers and animate with built-in effects (waterwaves, shake, foliagesway, pulse, scroll). The forge does not yet import images; use the WE editor or the wallpaper-engine MCP for texture import, then wpforge validate/capture/package.",
-      "steps": ["import images in the WE editor (or MCP import_image/add_layer)", "wpforge validate <project>", "wpforge capture <project> --preview", "wpforge package <project>"],
-      "facts": ["project.json", "effect.entry", "capture.printwindow"],
-      "avoid": ["claiming a look without a capture", "large uncompressed textures at 4K"]
-    },
-    {
-      "id": "web-video",
-      "match": ["web", "html", "javascript", "video", "mp4", "webgl"],
-      "summary": "Web or video wallpapers are out of this forge's scope (v0.1). Scenes are the efficient route: lower GPU/CPU than a browser wallpaper.",
-      "steps": ["prefer a scene with a procedural effect", "otherwise build in the WE editor"],
-      "facts": ["cli.popout"],
-      "avoid": ["CEF web wallpapers for always-on OLED use (higher power)"]
-    },
-    {
-      "id": "apply-publish",
-      "match": ["apply", "set", "desktop", "publish", "workshop", "upload", "share"],
-      "summary": "Applying changes the user's desktop wallpaper and publishing uploads to Steam: both are explicit, separate actions.",
-      "steps": ["wpforge apply <project> --monitor 0  (only when asked)", "publish from the WE editor (Share Wallpaper on Workshop) after the user confirms"],
-      "facts": ["cli.desktop"],
-      "avoid": ["applying or publishing as a side effect of a build"]
-    },
-    {
-      "id": "hidden-form",
-      "match": ["hidden", "iykyk", "secret", "easter", "egg", "xray", "reveal", "silhouette", "morph", "atlas", "lens", "subliminal"],
-      "summary": "Procedural scene where a reference clip secretly shapes the motion (a hidden form only people in the know will spot), optionally with an x-ray reveal of the original. Full write-up: docs/lessons/hidden-form-nebula.md.",
-      "steps": [
-        "read docs/lessons/hidden-form-nebula.md (what worked, what failed, numbers)",
-        "make a seamless loop of the reference and crop it to the subject (ffmpeg)",
-        "pack 64 blurred gray frames into a density atlas; wpforge tex image <atlas.png> materials/effects/<name>.tex",
-        "wpforge new <name> --template shader-starter; write the nebula, let the atlas carve gas and comb strands",
-        "add decoy copies of the same loop at other phases so the motion reads as the whole scene's",
-        "optional reveal: sharp atlas or a video texture (wpforge tex video), timecode-synced",
-        "wpforge validate; wpforge capture --preview; check frames by eye and with numbers",
-        "wpforge bump; wpforge package"
-      ],
-      "facts": ["texture.tex_image", "texture.tex_video", "texture.resolution", "video.clock", "binding.combo", "pointer.uv", "properties.saved", "shader.dialect", "shader.hlsl_keywords"],
-      "avoid": [
-        "drawing the hidden form procedurally (reads as a drawing, too obvious)",
-        "playing the reference itself as the wallpaper (too literal)",
-        "one lone moving spot in a still scene (gives it away; use decoys and whole-scene breathing)",
-        "assuming a video texture starts with g_Time",
-        "shader [COMBO] defines bound to user properties"
-      ]
-    }
-  ]
+ "schema": 1,
+ "routes": [
+  {
+   "id": "procedural-shader",
+   "match": [
+    "shader",
+    "procedural",
+    "animated",
+    "abstract",
+    "oled",
+    "aurora",
+    "glow",
+    "neon",
+    "particles",
+    "waves",
+    "lines",
+    "galaxy",
+    "space",
+    "minimal"
+   ],
+   "summary": "Procedural scene wallpaper: one full-canvas solid layer with a project-local GLSL effect. Smallest file size, crisp at any resolution, full OLED control.",
+   "steps": [
+    "wpforge templates  (pick the closest; oled-aurora for OLED showpieces, shader-starter for a blank start)",
+    "wpforge new <name> --template <id> [--width 2560 --height 1440]  (or --into <existing project folder>)",
+    "edit <project>/shaders/effects/<effect>.frag; keep material keys in sync with project properties",
+    "wpforge validate <project>",
+    "wpforge capture <project> --preview  (real WE render, OLED gate, preview.jpg)",
+    "wpforge bump <project> <x.y.z> --note ... ; wpforge package <project>"
+   ],
+   "facts": [
+    "layer.solid",
+    "effect.local",
+    "shader.annotation",
+    "binding.user",
+    "shader.dialect",
+    "shader.hlsl_keywords",
+    "log.errors"
+   ],
+   "avoid": [
+    "Shadertoy idioms (fract, texture2D, gl_FragCoord, iTime)",
+    "HLSL keywords as variable names (line, point, ...)",
+    "unbounded loops",
+    "letting glows fade to 1/255 instead of 0 on OLED"
+   ]
+  },
+  {
+   "id": "image-scene",
+   "match": [
+    "image",
+    "still",
+    "photo",
+    "picture",
+    "artwork",
+    "art",
+    "illustration",
+    "parallax",
+    "character",
+    "anime",
+    "girl",
+    "landscape",
+    "layer",
+    "layers",
+    "living",
+    "alive",
+    "animate",
+    "animated",
+    "png",
+    "jpg",
+    "jpeg",
+    "hair",
+    "water",
+    "cinemagraph"
+   ],
+   "summary": "Still picture -> living scene. The picture becomes a layer; several small, separate motions are each limited to one region by a mask (hair, cloth, water, leaves, lights), particles add air, one light effect and a little depth finish it. Read docs/PLAYBOOK.md once: it is the craft.",
+   "steps": [
+    "wpforge new <name> --image <picture.png|jpg>   (canvas = picture size; gate profile `scene`)",
+    "wpforge grid <project>   then LOOK at the grid picture: list every element that would move in real life, with its region in 0..1 coordinates",
+    "wpforge recipes   (pick one recipe per element; `wpforge recipes <id>` gives values, mask advice and the reason)",
+    "per element: wpforge mask <project> <name> --shapes '[...]'  -> open the overlay it writes -> wpforge add-effect <project> picture <recipe> --mask masks/<name>",
+    "wpforge add-particles <project> <recipe> --x <px> --y <px>   (air: dust, fog, embers, snow, light shafts)",
+    "optional depth and life: wpforge recipes mouse-parallax | camera-drift ; wpforge scripts (cursor, clock, music)",
+    "camera drift or mouse parallax: wpforge set-layer <project> picture --scale-by 1.04 FIRST (edges), then scene-set; check regions with wpforge capture <project> --still-camera",
+    "wpforge capture <project> --preview   then LOOK at sheet.jpg (frames) and motion.jpg (what moved)",
+    "wpforge review <project>   (level + to-do list); fix, capture again until `showpiece` and it looks right",
+    "wpforge sweep <project> ; wpforge bump <project> <x.y.z> --note ... ; wpforge package <project>"
+   ],
+   "facts": [
+    "image.layer",
+    "texture.mask",
+    "effect.stock_install",
+    "effect.mask_slot",
+    "effect.flowmap",
+    "particle.preset",
+    "scene.motion_reference",
+    "perf.budget"
+   ],
+   "avoid": [
+    "an effect without a mask: the whole picture wobbles like a filter",
+    "one big motion instead of several small ones (strong scenes use about half the default strength)",
+    "masks that cross a hard edge (a face, a horizon): the edge tears",
+    "judging by numbers alone: open sheet.jpg and motion.jpg every time",
+    "more than three expensive effects (blur, godrays, depth parallax)"
+   ]
+  },
+  {
+   "id": "interactive-scene",
+   "match": [
+    "interactive",
+    "interaction",
+    "game",
+    "minigame",
+    "click",
+    "clickable",
+    "cursor",
+    "mouse",
+    "hover",
+    "drag",
+    "clock",
+    "time",
+    "date",
+    "audio",
+    "music",
+    "visualizer",
+    "reactive",
+    "react",
+    "script",
+    "scenescript",
+    "score",
+    "toggle",
+    "button",
+    "widget"
+   ],
+   "summary": "A scene that reacts: to the cursor, to clicks, to the PC clock, to music, or a small game. One SceneScript drives one property of one layer; scripts talk through the `shared` object. Start from the library (`wpforge scripts`), write your own .js when it runs out.",
+   "steps": [
+    "build the picture first (route image-scene or a template); `wpforge recipes cursor-light` (also lean, poke, hud-clock, score-game) prints ready command lists",
+    "things that move on their own are their own layer: wpforge cut <project> <name> --shapes @<name>.json --fill lifts an object out of the picture; wpforge add-image adds a sprite; wpforge add-light adds a soft glow (works on any picture)",
+    "wpforge scripts   (library: bob, sway, spin, cursor-follow, cursor-lean, drag, hover-grow, click-pop, click-target, click-toggle, pulse, audio, night-only, clock, date, counter)",
+    "wpforge add-script <project> <layer> <property> <script> --set option=value",
+    "text: wpforge add-text <project> \"12:34\" --x --y --size ; wpforge add-script <project> <text layer> text clock",
+    "settings for people: wpforge add-property <project> <key> --type bool --bind <layer>.visible",
+    "your own logic: wpforge scripts <id> prints a source to copy; write <name>.js and pass the file to add-script (wpforge facts scenescript = the API)",
+    "wpforge capture <project>   (compiles and runs every script; a thrown error fails the capture with line and column)",
+    "cursor and click reactions cannot be exercised by capture: say so, or ask the user to try it (wpforge apply only when asked)"
+   ],
+   "facts": [
+    "scenescript.binding",
+    "scenescript.events",
+    "scenescript.globals",
+    "scenescript.options",
+    "scenescript.cursor",
+    "scenescript.modules",
+    "scenescript.audio",
+    "scenescript.errors",
+    "scenescript.dynamic",
+    "text.layer",
+    "binding.layer_user"
+   ],
+   "avoid": [
+    "logic in update() that an event could do",
+    "engine.runtime for long timers (it rolls over): keep your own clock with engine.frametime",
+    "registerAudioBuffers inside update",
+    "a wallpaper that needs the mouse to look alive: it must also work untouched",
+    "a game that moves bright UI nowhere for hours on an OLED (burn-in): keep HUD text dim or let it drift"
+   ]
+  },
+  {
+   "id": "study-edit",
+   "match": [
+    "study",
+    "learn",
+    "unpack",
+    "existing",
+    "edit",
+    "improve",
+    "upgrade",
+    "fix",
+    "remake",
+    "subscribed",
+    "workshop",
+    "reference",
+    "example",
+    "inspect",
+    "pkg",
+    "how"
+   ],
+   "summary": "Take a scene apart to learn from it, or improve one you already have. `study` reads a scene.pkg, a project folder or a subscribed Workshop id and reports layers, effects with values and masks, particles and scripts; `review` says what an existing project lacks.",
+   "steps": [
+    "wpforge study <scene.pkg | project folder | workshop id> [--textures]   (read the recipe section; open decoded masks to see how they were painted)",
+    "to edit your own project: wpforge layers <project> ; wpforge review <project>",
+    "change it with add-effect / mask / add-particles / add-script / remove / scene-set (the forge keeps a backup of scene.json in .wpforge before a replace)",
+    "wpforge capture <project> ; compare sheet.jpg and motion.jpg with the capture before the change",
+    "wpforge bump <project> <x.y.z> --note ..."
+   ],
+   "facts": [
+    "pkg.format",
+    "texture.tex_embedded",
+    "texture.mask",
+    "effect.mask_slot",
+    "scene.motion_reference"
+   ],
+   "avoid": [
+    "copying another author's assets into a wallpaper you publish: study the technique, make your own picture",
+    "editing a Workshop download in place: copy it to a new project first",
+    "puppet-warp (.mdl) layers: the forge reads them but cannot write them; use the WE editor for bones"
+   ]
+  },
+  {
+   "id": "web-video",
+   "match": [
+    "web",
+    "html",
+    "javascript",
+    "video",
+    "mp4",
+    "webgl"
+   ],
+   "summary": "Web (index.html in an embedded browser) and video (mp4) wallpapers: the forge does not author them, but it validates, captures, versions and packages them. A scene is lighter than a web page for the same look; a video loop can also live INSIDE a scene as a video texture (wpforge tex video).",
+   "steps": [
+    "write index.html (web) or encode an h264 yuv420p mp4 (video) and a project.json with type web|video and file",
+    "wpforge validate <project>",
+    "wpforge capture <project> --profile scene --preview",
+    "wpforge bump <project> <x.y.z> ; wpforge package <project> [--exclude 'src/*']"
+   ],
+   "facts": [
+    "project.types",
+    "cli.popout",
+    "texture.tex_video"
+   ],
+   "avoid": [
+    "a web wallpaper for an always-on OLED desktop (higher power)",
+    "High 4:4:4 video (decodes black)"
+   ]
+  },
+  {
+   "id": "apply-publish",
+   "match": [
+    "apply",
+    "set",
+    "desktop",
+    "publish",
+    "workshop",
+    "upload",
+    "share"
+   ],
+   "summary": "Applying changes the user's desktop wallpaper and publishing uploads to Steam: both are explicit, separate actions.",
+   "steps": [
+    "wpforge apply <project> --monitor 0  (only when asked)",
+    "publish from the WE editor (Share Wallpaper on Workshop) after the user confirms"
+   ],
+   "facts": [
+    "cli.desktop"
+   ],
+   "avoid": [
+    "applying or publishing as a side effect of a build"
+   ]
+  },
+  {
+   "id": "hidden-form",
+   "match": [
+    "hidden",
+    "iykyk",
+    "secret",
+    "easter",
+    "egg",
+    "xray",
+    "reveal",
+    "silhouette",
+    "morph",
+    "atlas",
+    "lens",
+    "subliminal"
+   ],
+   "summary": "Procedural scene where a reference clip secretly shapes the motion (a hidden form only people in the know will spot), optionally with an x-ray reveal of the original. Full write-up: docs/lessons/hidden-form-nebula.md.",
+   "steps": [
+    "read docs/lessons/hidden-form-nebula.md (what worked, what failed, numbers)",
+    "make a seamless loop of the reference and crop it to the subject (ffmpeg)",
+    "pack 64 blurred gray frames into a density atlas; wpforge tex image <atlas.png> materials/effects/<name>.tex",
+    "wpforge new <name> --template shader-starter; write the nebula, let the atlas carve gas and comb strands",
+    "add decoy copies of the same loop at other phases so the motion reads as the whole scene's",
+    "optional reveal: sharp atlas or a video texture (wpforge tex video), timecode-synced",
+    "wpforge validate; wpforge capture --preview; check frames by eye and with numbers",
+    "wpforge bump; wpforge package"
+   ],
+   "facts": [
+    "texture.tex_image",
+    "texture.tex_video",
+    "texture.resolution",
+    "video.clock",
+    "binding.combo",
+    "pointer.uv",
+    "properties.saved",
+    "shader.dialect",
+    "shader.hlsl_keywords"
+   ],
+   "avoid": [
+    "drawing the hidden form procedurally (reads as a drawing, too obvious)",
+    "playing the reference itself as the wallpaper (too literal)",
+    "one lone moving spot in a still scene (gives it away; use decoys and whole-scene breathing)",
+    "assuming a video texture starts with g_Time",
+    "shader [COMBO] defines bound to user properties"
+   ]
+  }
+ ]
 }

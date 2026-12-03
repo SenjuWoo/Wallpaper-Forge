@@ -1,5 +1,60 @@
 # Changelog
 
+## [0.4.0] - 2026-12-03
+Image scenes, interaction, review and study. The forge now covers what strong Workshop scenes are made of.
+
+### Added
+- **Still picture to living scene.** `new --image` (picture as first layer, canvas from the picture), `add-image`,
+  `grid` (labelled 0..1 coordinates over a picture), `mask` (effect masks and flow maps from shapes or a PNG, with an
+  overlay to check), `add-effect` (stock effects copied into the project, mask in the slot the effect reads),
+  `add-particles` (stock presets with overrides), `layers`, `remove`, `scene-set` (bloom, camera parallax and shake).
+- **Recipes** (`recipes`, `data/recipes.json`): tuned starting points per element - hair, cloth, breathing, water,
+  flowing clouds and rivers, foliage, eyes, glow, rays, sparkle, focus blur, grain, depth; dust, fog, embers,
+  fireflies, light shafts, snow, rain, leaves, stars, smoke - with mask advice and the reason for each value.
+- **Catalogs read from the installed engine**: `effects [name]` and `particles [name]` show every value with its
+  default and range, mask and texture slots, cost.
+- **Interaction**: a SceneScript library (`scripts`, `add-script`, `data/scripts/`): bob, sway, spin, cursor-follow,
+  cursor-lean, drag, hover-grow, click-pop, click-target, click-toggle, pulse, audio, night-only, clock, date, counter.
+  `add-text`, `add-sound`, and `add-property --bind` for user settings tied to layers, effects, particles and script
+  options. Your own `.js` file works wherever a library id does.
+- **`review`**: level (draft, alive, showpiece) and a to-do list from the scene and its latest capture: unmasked warps,
+  number of separate motions, particles, light, depth or interaction, texture memory, expensive effects, preview.
+  It lays every mask over the capture and reports the share of its region that changed, and checks that the picture
+  reaches past the canvas when the camera moves.
+- Effects that push pixels along a flow map (`shake`, `waterflow`: recipes `breathing`, `drift`) build that map from
+  an ordinary `--mask` (`--flow <degrees>`); without one `add-effect` says that nothing will move. The capture window
+  takes the canvas's shape, so portrait and ultrawide scenes are measured whole. Mask names are accepted as typed.
+- **Layout and sprites**: `set-layer` (position, scale, overscan, alpha, parallax depth, order), `add-light` (a
+  generated soft additive glow), `cut` (lift an object out of a picture onto its own layer, with `--fill` to patch
+  the hole). Interaction recipes (`recipes cursor-light | lean | poke | hud-clock | score-game`).
+- **`study` and `unpack`**: read `scene.pkg` (PKGV0001-0024), decode textures (RGBA, DXT1/3/5, R8, RG88, embedded
+  PNG/JPEG, video), summarise how a scene is built. Accepts a package, a folder or a subscribed Workshop id.
+- **Capture**: contact sheet (`sheet.jpg`) and motion map (`motion.jpg`) with every run; `--still-camera` (renders a copy with camera shake and parallax off, so the
+  motion map shows the regions); `--title`;
+  SceneScript errors (`Uncaught ...Error` with line and column) fail the capture.
+- **Gate profiles**: `scene` (rendered and alive, thresholds calibrated on Workshop scenes) next to `oled`;
+  `--profile` on `new`, `validate`, `capture`, `sweep`, `oled-check`; stored per project in `wpforge.json`.
+- `package --exclude` and a per-project exclude list; `tex image` embeds the PNG or JPEG as it is (any size), `--raw`
+  keeps the old uncompressed form, `--repeat` for tiling textures.
+- `docs/PLAYBOOK.md`: what strong scenes are made of and how to build each part. 27 new verified facts (image layers,
+  embedded textures, masks, stock effect installation, particle presets, scene.pkg, log attribution, SceneScript).
+  Routes for still pictures, interactive scenes and study; `plan` prints the playbook path.
+
+### Fixed
+- Captures could grab another wallpaper's window: every run shared one window title. Each run now opens its own
+  window, waits for it to have a client area, and closes it on error. Parallel captures give correct frames.
+- A stock effect whose files were missing from the project rendered without the effect and the capture still passed.
+  Errors are now attributed by the wallpaper instance that logged them, and `validate` reports the missing files.
+- `validate`, `bump` and `package` rejected web and video projects. They are accepted; the OLED scene rules apply
+  to the `oled` profile only.
+- `sweep` failed on scenes without a `#define PERIOD`; it now watches them in real time over the same span.
+- A zero-size leftover capture window made every grab fail with an unreadable error.
+- Docs: the README status, the web route and one lesson line no longer describe older behaviour.
+
+### Not yet
+- Writing puppet-warp rigs (`.mdl` bones); automatic segmentation and depth estimation (bring a mask or depth PNG);
+  cursor, click and audio reactions cannot be exercised by `capture`.
+
 ## [0.3.1] - 2026-12-03
 - Lesson `docs/lessons/beach-nothing-to-see-here.md`: turning an illustration into an interactive OLED web wallpaper.
   Covers outpainting to 16:9 without a visible patchwork (low-frequency harmonize, narrow SD repair windows, LAB +

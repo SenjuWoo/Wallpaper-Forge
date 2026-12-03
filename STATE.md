@@ -1,6 +1,6 @@
 # STATE - Wallpaper Forge
 
-- **Version**: 0.3.1 (released) (source of truth `src/wpforge/__init__.py`)
+- **Version**: 0.4.0 (source of truth `src/wpforge/__init__.py`)
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
 - **Last known good**: `v0.3.1` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.3.1).
@@ -9,10 +9,29 @@
 - **Docs**: `python tools/gen_docs.py` regenerates `docs/COMMANDS.md`; `--check` fails when it is stale.
 - **Logs**: JSON on stdout; capture/sweep reports in `<project>/.wpforge/captures/<ts>/capture.json`; engine log `<Wallpaper Engine>/log.txt`.
 
+## NEXT ACTION
+- 0.4.0 built and verified locally; release steps in PLAN.md T11 (push, checks on the SHA, alerts, tag, release, install, doctor).
+- After the release: see `Next / open`.
+
 ## Done
 - CLI: doctor, capabilities, plan, facts, templates, template-check, new, validate, lint, capture, sweep, oled-check, apply, bump, package.
+- 0.4.0: image scenes (`new --image`, grid, mask, effects, particles, recipes, add-image/effect/particles, set-layer, add-light, cut,
+  scene-set, layers, remove), interaction (scripts library, add-script, add-text, add-sound, add-property), review, study, unpack,
+  gate profiles (`oled` / `scene`), contact sheet + motion map, `--still-camera`, per-run capture window, web/video projects in
+  validate/bump/package, package excludes, playbook (`docs/PLAYBOOK.md`).
 - Templates: oled-aurora, shader-starter. Facts verified against Wallpaper Engine 2.8.52 (`data/we-facts.json`).
 - CI (Windows + Ubuntu, Python 3.10/3.13/3.14), reproducible release workflow, Dependabot, issue/PR templates.
+
+## Evidence (0.4.0, 2026-12-03, Wallpaper Engine 2.8.52)
+- structural: offline suite 60 OK; `template-check` ok; `gen_docs.py --check` ok.
+- compile + render (live captures of scratch projects): image layer with embedded PNG, masked stock effects, flow map,
+  particle presets, all 16 library scripts, text/clock, user-property bindings (layer, effect value, script option), a
+  script on an effect value, additive light layer, a cut sprite with patched hole, web project. A deliberately broken
+  script fails the capture with line and column; an uninstalled stock effect is reported by `validate`.
+- review: per-mask region motion named the one mask that moved nothing in a real scene (0% against 98-100% for the others).
+- cold acceptance: smaller models built scenes from a still picture using only the skill file (see PLAN.md T10).
+- not exercised: cursor, click and audio reactions (capture cannot drive the mouse), hours on the desktop, multi-monitor,
+  GPU load; `cut --fill` on busy backgrounds (it averages the surroundings); puppet-warp authoring (read only).
 
 ## Evidence (0.1.1 code, 2026-12-03; 0.2.0 adds docs/CI/release tooling only)
 - structural: offline suite green; template-check green.
@@ -47,8 +66,10 @@
   (270334 bytes, sha256 132c5801...8678f) passes `sha256sum -c SHA256SUMS` and matches GitHub's asset digest.
 
 ## Next / open
-- Image-layer import (textures) so image scenes do not need the Wallpaper Engine editor.
-- Audio-reactive option (verify Wallpaper Engine audio spectrum uniform names from installed shaders first).
+- Puppet-warp (`.mdl` bones) authoring; today it is read by `study` only.
+- A cursor/click driver for captures (needs a way to feed input to the pop-out window without moving the real mouse).
+- Content-aware hole fill for `cut` on busy backgrounds; depth-map generation for `depth-parallax`.
+- Dynamic layers from scripts (`thisScene.createLayer`) for games with many objects: fact recorded, no helper yet.
 - More templates (starfield, neon geometry, drifting clock).
 - GPU-load probe while `capture` runs.
 - GitHub social preview image: upload `docs/presentation/hero.jpg` in the repository settings (API cannot set it).

@@ -32,8 +32,34 @@ SOLID_MODEL = "models/util/solidlayer.json"
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 # Files that belong to the forge workflow, not the wallpaper; package and WE never need them.
 NON_RUNTIME = {"STATE.md", "PLAN.md", "DECISIONS.md", "CHANGELOG.txt", "CHANGELOG.md", "VALIDATION.md", "CURRENT.txt",
-               "VERSION", "WORKSPACE_OWNERSHIP.md", "README.md", "AGENTS.md"}
+               "VERSION", "WORKSPACE_OWNERSHIP.md", "README.md", "AGENTS.md", "wpforge.json"}
 NON_RUNTIME_DIRS = {".wpforge", ".git", "dist"}
+
+
+FORGE_FILE = "wpforge.json"     # per-project forge settings: {"profile": "oled" | "scene", "exclude": ["art/", "*.psd"]}
+PROFILES = ("oled", "scene")
+
+
+def forge_config(project: Path) -> dict:
+    f = project / FORGE_FILE
+    try:
+        return json.loads(f.read_text(encoding="utf-8-sig")) if f.is_file() else {}
+    except ValueError:
+        return {}
+
+
+def set_forge_config(project: Path, **values) -> dict:
+    cfg = forge_config(project)
+    cfg.update({k: v for k, v in values.items() if v is not None})
+    write_json(project / FORGE_FILE, cfg)
+    return cfg
+
+
+def profile(project: Path, override: str | None = None) -> str:
+    """Which gate applies. `oled` (true black, low brightness, burn-in) is the default and what every project made before
+    profiles existed gets; `scene` is for lit pictures, where the question is whether it is alive, not whether it is black."""
+    p = override or forge_config(project).get("profile") or "oled"
+    return p if p in PROFILES else "oled"
 
 
 def vec(v) -> str:
@@ -198,13 +224,19 @@ def add_procedural_layer(project: Path, effect: str, values: dict, name: str = "
     return obj
 
 
-def runtime_files(project: Path) -> list[Path]:
-    """Files Wallpaper Engine needs at runtime (what `package` ships)."""
+def runtime_files(project: Path, exclude: list[str] | None = None) -> list[Path]:
+    """Files Wallpaper Engine needs at runtime (what `package` ships). `exclude` adds glob patterns on the path relative
+    to the project ("art/" = that folder, "*.psd", "source/*.png"); wpforge.json "exclude" always applies."""
+    import fnmatch
+    pats = list(forge_config(project).get("exclude") or []) + list(exclude or [])
     out = []
     for p in sorted(project.rglob("*")):
         if not p.is_file():
             continue
         rel = p.relative_to(project)
+        rp = rel.as_posix()
+        if any((rp + "/").startswith(pt) if pt.endswith("/") else fnmatch.fnmatch(rp, pt) or fnmatch.fnmatch(rel.name, pt) for pt in pats):
+            continue
         if any(part in NON_RUNTIME_DIRS for part in rel.parts) or rel.name in NON_RUNTIME or p.suffix.lower() in (".tmp", ".bak", ".zip"):
             continue
         if rel.parts[0] == "shaders" and len(rel.parts) > 1 and rel.parts[1].lower().startswith("blobs"):

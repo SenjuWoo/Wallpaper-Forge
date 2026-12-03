@@ -1,28 +1,251 @@
 {
-  "schema": 1,
-  "verified_against": "Wallpaper Engine 2.8.52 (version.json), Windows 11, 2026-12-03",
-  "facts": [
-    {"id": "install.discovery", "fact": "Install folder holds assets/, wallpaper64.exe/wallpaper32.exe, version.json ({\"version\": \"2.8.52\"}), log.txt, projects/myprojects/<project>.", "source": "installed files"},
-    {"id": "project.json", "fact": "Scene project: {\"file\":\"scene.json\",\"type\":\"scene\",\"title\":...,\"general\":{\"properties\":{...}},\"preview\":\"preview.jpg\"}. User properties live in general.properties with type slider|color|bool|combo|textinput, index, order, text, value (slider adds min, max, step, fraction).", "source": "editor-written project.json in projects/myprojects; wallpaper-engine-mcp sceneio.ts"},
-    {"id": "scene.json.general", "fact": "general.orthogonalprojection {width,height} is the canvas in px; clearcolor is the colour behind all layers (editor default 0.7 grey, set 0 0 0 for OLED); bloom/hdr flags.", "source": "editor-written scene.json"},
-    {"id": "layer.solid", "fact": "Solid colour layer: object with image \"models/util/solidlayer.json\" (material util/solidlayer, shader flat), origin = canvas centre (y up), size \"w h\", color \"r g b\". Effects on it render over its rect.", "source": "assets/models/util/solidlayer.json; wallpaper-engine-mcp scene.ts addUtilLayerCore"},
-    {"id": "effect.local", "fact": "Project-local effect = effects/<name>/effect.json {dependencies, editable:true, group:\"localeffects\", name, passes:[{material}], replacementkey, version:1} + materials/effects/<name>.json {passes:[{shader:\"effects/<name>\", blending, cullmode, depthtest, depthwrite}]} + shaders/effects/<name>.frag/.vert.", "source": "assets/effects/pulse/effect.json and materials; wallpaper-engine-mcp neweffect.ts"},
-    {"id": "effect.entry", "fact": "Layer effect entry: {\"file\":\"effects/<name>/effect.json\",\"id\":N,\"name\":\"\",\"passes\":[{\"id\":N+1,\"constantshadervalues\":{...}}],\"visible\":true}. Ids are unique across objects, effects and passes.", "source": "wallpaper-engine-mcp fx.ts addEffect"},
-    {"id": "shader.annotation", "fact": "uniform <type> g_X; // {\"material\":\"key\",\"label\":...,\"default\":...,\"range\":[a,b]} - `material` is the constantshadervalues key; type:\"color\" makes a colour picker; sampler {\"hidden\":true} for g_Texture0. Combos: // [COMBO] {\"material\":...,\"combo\":\"NAME\",\"type\":\"options\",\"default\":0}.", "source": "assets/effects/*/shaders/effects/*.frag"},
-    {"id": "binding.user", "fact": "Bind a shader value to a user property: \"constantshadervalues\": {\"key\": {\"user\": \"propname\", \"value\": default}}.", "source": "installed Workshop scene.pkg files (e.g. rayintensity bound to newproperty49)"},
-    {"id": "shader.dialect", "fact": "WE shaders are GLSL-like source compiled to HLSL ps_5_0: use frac, saturate, mix, lerp, smoothstep, atan2, mul(vec, matrix), texSample2D, CAST2/3/4, rotateVec2/hsv2rgb from common.h. Avoid fract, texture2D, gl_FragCoord, mat2(...), unbounded loops.", "source": "frequency scan of assets/shaders and assets/effects"},
-    {"id": "shader.hlsl_keywords", "fact": "HLSL keywords used as identifiers fail to compile: `float line` -> error X3000 unexpected token 'line'. Others: point, triangle, linear, centroid, precise, vector, matrix, string, texture, half, pass, technique, sampler, static, shared.", "source": "live WE 2.8.52 compile error in log.txt during forge smoke test"},
-    {"id": "log.errors", "fact": "Shader compile errors go to <install>/log.txt as `ps_5_0 shader shaders/effects/<name>.frag error:` followed by `<path>(line,col): error X####: ...`. A failed effect renders nothing (silent in the window).", "source": "live log.txt"},
-    {"id": "cli.popout", "fact": "wallpaper64.exe -control openWallpaper -file <project.json> -playInWindow <title> -width W -height H -x X -y Y opens a pop-out window without touching the desktop wallpaper. The CLI talks to a running instance.", "source": "wallpaper-engine-mcp apply.ts; exercised live"},
-    {"id": "cli.desktop", "fact": "wallpaper64.exe -control openWallpaper -file <project.json> -monitor N applies to the desktop (changes the user's wallpaper). -control applyProperties -properties RAW~({json})~END changes user properties live.", "source": "wallpaper-engine-mcp apply.ts/control.ts"},
-    {"id": "capture.printwindow", "fact": "PrintWindow(hwnd, hdc, PW_RENDERFULLCONTENT=2) on the pop-out returns the real GPU frame even when covered; crop to the client rect.", "source": "exercised live by wpforge capture"},
-    {"id": "cache.blobs", "fact": "WE writes compiled shader caches to <project>/shaders/blobsSM40/*.dxs; they are rebuilt on load and do not belong in a package.", "source": "observed in an editor-created project after Wallpaper Engine loaded it"},
-    {"id": "texture.tex_image", "fact": "Effect textures can be hand-written .tex files: TEXV0005\\0 TEXI0001\\0, int32 format 0 (RGBA8888), flags 2, texW, texH, imgW, imgH, bytes 00 00 00 ff, then TEXB0002\\0 and int32 imageCount 1, mipCount 1, w, h, lz4 0, rawSize, dataSize, then raw RGBA rows. `wpforge tex image` writes it. A raw PNG plus a texture json inside a project did not load; the .tex did.", "source": "exercised live in Wallpaper Engine 2.8.52 (hidden-form nebula scene, docs/lessons/hidden-form-nebula.md); power-of-two atlases 2048x2048 and 2048x4096"},
-    {"id": "texture.tex_video", "fact": "A video texture is an mp4 inside a .tex: TEXI flags 34 (2 | 32 video), bytes 00 00 00 00, block TEXB0004\\0 with int32 1, -1, 0, 1, w, h, 0, 0, mp4Size, then the mp4 (91-byte header). WE decodes it with Media Foundation: use H.264 yuv420p (High 4:4:4 shows black). `wpforge tex video` writes it.", "source": "exercised live in Wallpaper Engine 2.8.52 (hidden-form nebula scene, docs/lessons/hidden-form-nebula.md); header layout read from a Workshop scene's video texture"},
-    {"id": "texture.resolution", "fact": "Declare `uniform vec4 g_TextureNResolution;` next to sampler N: xy = allocated texture size, zw = image size. Scale uvs by zw/xy so padded textures and videos sample the image area only.", "source": "exercised live in Wallpaper Engine 2.8.52 (hidden-form nebula scene, docs/lessons/hidden-form-nebula.md)"},
-    {"id": "video.clock", "fact": "Video textures play on their own clock: the shader cannot read or set the playback time, and the start offset from g_Time differed per launch (0 s and about 4 s measured). To sync shader work to a video, put a timecode in the video (flat blocks: black ref, white ref, coarse phase, fine phase) and decode it in the shader, normalising by the refs.", "source": "exercised live in Wallpaper Engine 2.8.52 (hidden-form nebula scene, docs/lessons/hidden-form-nebula.md); timecode decoded on every captured frame, mask within one atlas frame of the video across a 40 s loop"},
-    {"id": "binding.combo", "fact": "A combo user property binds fine to a float uniform through constantshadervalues; select variants in the shader (e.g. w = saturate(1 - abs(v - k))). Binding a shader [COMBO] define through the pass `\"combos\": {\"X\": {\"user\": ...}}` rendered the effect black.", "source": "exercised live in Wallpaper Engine 2.8.52 (hidden-form nebula scene, docs/lessons/hidden-form-nebula.md)"},
-    {"id": "pointer.uv", "fact": "Mouse position in an effect: in the vertex shader take g_PointerPosition, flip y, map to -1..1 and multiply by g_EffectTextureProjectionMatrixInverse (as the stock xray effect does); pass xyw, halve xy; in the fragment shader uv = xy / w + 0.5 with y flipped. Works in the pop-out window and on the desktop.", "source": "assets/effects/xray; exercised live in Wallpaper Engine 2.8.52 (hidden-form nebula scene, docs/lessons/hidden-form-nebula.md)"},
-    {"id": "properties.saved", "fact": "Wallpaper Engine stores each user's changed property values per wallpaper and monitor in its own config.json; they override project.json defaults, so a new default is only seen after the user resets the properties.", "source": "Wallpaper Engine config.json (read only)"}
-  ]
+ "schema": 1,
+ "verified_against": "Wallpaper Engine 2.8.52 (version.json), Windows 11, 2026-12-03",
+ "facts": [
+  {
+   "id": "install.discovery",
+   "fact": "Install folder holds assets/, wallpaper64.exe/wallpaper32.exe, version.json ({\"version\": \"2.8.52\"}), log.txt, projects/myprojects/<project>.",
+   "source": "installed files"
+  },
+  {
+   "id": "project.json",
+   "fact": "Scene project: {\"file\":\"scene.json\",\"type\":\"scene\",\"title\":...,\"general\":{\"properties\":{...}},\"preview\":\"preview.jpg\"}. User properties live in general.properties with type slider|color|bool|combo|textinput, index, order, text, value (slider adds min, max, step, fraction).",
+   "source": "editor-written project.json in projects/myprojects; wallpaper-engine-mcp sceneio.ts"
+  },
+  {
+   "id": "scene.json.general",
+   "fact": "general.orthogonalprojection {width,height} is the canvas in px; clearcolor is the colour behind all layers (editor default 0.7 grey, set 0 0 0 for OLED); bloom/hdr flags.",
+   "source": "editor-written scene.json"
+  },
+  {
+   "id": "layer.solid",
+   "fact": "Solid colour layer: object with image \"models/util/solidlayer.json\" (material util/solidlayer, shader flat), origin = canvas centre (y up), size \"w h\", color \"r g b\". Effects on it render over its rect.",
+   "source": "assets/models/util/solidlayer.json; wallpaper-engine-mcp scene.ts addUtilLayerCore"
+  },
+  {
+   "id": "effect.local",
+   "fact": "Project-local effect = effects/<name>/effect.json {dependencies, editable:true, group:\"localeffects\", name, passes:[{material}], replacementkey, version:1} + materials/effects/<name>.json {passes:[{shader:\"effects/<name>\", blending, cullmode, depthtest, depthwrite}]} + shaders/effects/<name>.frag/.vert.",
+   "source": "assets/effects/pulse/effect.json and materials; wallpaper-engine-mcp neweffect.ts"
+  },
+  {
+   "id": "effect.entry",
+   "fact": "Layer effect entry: {\"file\":\"effects/<name>/effect.json\",\"id\":N,\"name\":\"\",\"passes\":[{\"id\":N+1,\"constantshadervalues\":{...}}],\"visible\":true}. Ids are unique across objects, effects and passes.",
+   "source": "wallpaper-engine-mcp fx.ts addEffect"
+  },
+  {
+   "id": "shader.annotation",
+   "fact": "uniform <type> g_X; // {\"material\":\"key\",\"label\":...,\"default\":...,\"range\":[a,b]} - `material` is the constantshadervalues key; type:\"color\" makes a colour picker; sampler {\"hidden\":true} for g_Texture0. Combos: // [COMBO] {\"material\":...,\"combo\":\"NAME\",\"type\":\"options\",\"default\":0}.",
+   "source": "assets/effects/*/shaders/effects/*.frag"
+  },
+  {
+   "id": "binding.user",
+   "fact": "Bind a shader value to a user property: \"constantshadervalues\": {\"key\": {\"user\": \"propname\", \"value\": default}}.",
+   "source": "installed Workshop scene.pkg files (e.g. rayintensity bound to newproperty49)"
+  },
+  {
+   "id": "shader.dialect",
+   "fact": "WE shaders are GLSL-like source compiled to HLSL ps_5_0: use frac, saturate, mix, lerp, smoothstep, atan2, mul(vec, matrix), texSample2D, CAST2/3/4, rotateVec2/hsv2rgb from common.h. Avoid fract, texture2D, gl_FragCoord, mat2(...), unbounded loops.",
+   "source": "frequency scan of assets/shaders and assets/effects"
+  },
+  {
+   "id": "shader.hlsl_keywords",
+   "fact": "HLSL keywords used as identifiers fail to compile: `float line` -> error X3000 unexpected token 'line'. Others: point, triangle, linear, centroid, precise, vector, matrix, string, texture, half, pass, technique, sampler, static, shared.",
+   "source": "live WE 2.8.52 compile error in log.txt during forge smoke test"
+  },
+  {
+   "id": "log.errors",
+   "fact": "Shader compile errors go to <install>/log.txt as `ps_5_0 shader shaders/effects/<name>.frag error:` followed by `<path>(line,col): error X####: ...`. A failed effect renders nothing (silent in the window).",
+   "source": "live log.txt"
+  },
+  {
+   "id": "cli.popout",
+   "fact": "wallpaper64.exe -control openWallpaper -file <project.json> -playInWindow <title> -width W -height H -x X -y Y opens a pop-out window without touching the desktop wallpaper. The CLI talks to a running instance.",
+   "source": "wallpaper-engine-mcp apply.ts; exercised live"
+  },
+  {
+   "id": "cli.desktop",
+   "fact": "wallpaper64.exe -control openWallpaper -file <project.json> -monitor N applies to the desktop (changes the user's wallpaper). -control applyProperties -properties RAW~({json})~END changes user properties live.",
+   "source": "wallpaper-engine-mcp apply.ts/control.ts"
+  },
+  {
+   "id": "capture.printwindow",
+   "fact": "PrintWindow(hwnd, hdc, PW_RENDERFULLCONTENT=2) on the pop-out returns the real GPU frame even when covered; crop to the client rect.",
+   "source": "exercised live by wpforge capture"
+  },
+  {
+   "id": "cache.blobs",
+   "fact": "WE writes compiled shader caches to <project>/shaders/blobsSM40/*.dxs; they are rebuilt on load and do not belong in a package.",
+   "source": "observed in an editor-created project after Wallpaper Engine loaded it"
+  },
+  {
+   "id": "texture.tex_image",
+   "fact": "Effect textures can be hand-written .tex files: TEXV0005\\0 TEXI0001\\0, int32 format 0 (RGBA8888), flags 2, texW, texH, imgW, imgH, bytes 00 00 00 ff, then TEXB0002\\0 and int32 imageCount 1, mipCount 1, w, h, lz4 0, rawSize, dataSize, then raw RGBA rows. `wpforge tex image --raw` writes it (without --raw the PNG is embedded as it is, see texture.tex_embedded). A raw PNG plus a texture json inside a project did not load; the .tex did.",
+   "source": "exercised live in Wallpaper Engine 2.8.52 (hidden-form nebula scene, docs/lessons/hidden-form-nebula.md); power-of-two atlases 2048x2048 and 2048x4096"
+  },
+  {
+   "id": "texture.tex_video",
+   "fact": "A video texture is an mp4 inside a .tex: TEXI flags 34 (2 | 32 video), bytes 00 00 00 00, block TEXB0004\\0 with int32 1, -1, 0, 1, w, h, 0, 0, mp4Size, then the mp4 (91-byte header). WE decodes it with Media Foundation: use H.264 yuv420p (High 4:4:4 shows black). `wpforge tex video` writes it.",
+   "source": "exercised live in Wallpaper Engine 2.8.52 (hidden-form nebula scene, docs/lessons/hidden-form-nebula.md); header layout read from a Workshop scene's video texture"
+  },
+  {
+   "id": "texture.resolution",
+   "fact": "Declare `uniform vec4 g_TextureNResolution;` next to sampler N: xy = allocated texture size, zw = image size. Scale uvs by zw/xy so padded textures and videos sample the image area only.",
+   "source": "exercised live in Wallpaper Engine 2.8.52 (hidden-form nebula scene, docs/lessons/hidden-form-nebula.md)"
+  },
+  {
+   "id": "video.clock",
+   "fact": "Video textures play on their own clock: the shader cannot read or set the playback time, and the start offset from g_Time differed per launch (0 s and about 4 s measured). To sync shader work to a video, put a timecode in the video (flat blocks: black ref, white ref, coarse phase, fine phase) and decode it in the shader, normalising by the refs.",
+   "source": "exercised live in Wallpaper Engine 2.8.52 (hidden-form nebula scene, docs/lessons/hidden-form-nebula.md); timecode decoded on every captured frame, mask within one atlas frame of the video across a 40 s loop"
+  },
+  {
+   "id": "binding.combo",
+   "fact": "A combo user property binds fine to a float uniform through constantshadervalues; select variants in the shader (e.g. w = saturate(1 - abs(v - k))). Binding a shader [COMBO] define through the pass `\"combos\": {\"X\": {\"user\": ...}}` rendered the effect black.",
+   "source": "exercised live in Wallpaper Engine 2.8.52 (hidden-form nebula scene, docs/lessons/hidden-form-nebula.md)"
+  },
+  {
+   "id": "pointer.uv",
+   "fact": "Mouse position in an effect: in the vertex shader take g_PointerPosition, flip y, map to -1..1 and multiply by g_EffectTextureProjectionMatrixInverse (as the stock xray effect does); pass xyw, halve xy; in the fragment shader uv = xy / w + 0.5 with y flipped. Works in the pop-out window and on the desktop.",
+   "source": "assets/effects/xray; exercised live in Wallpaper Engine 2.8.52 (hidden-form nebula scene, docs/lessons/hidden-form-nebula.md)"
+  },
+  {
+   "id": "properties.saved",
+   "fact": "Wallpaper Engine stores each user's changed property values per wallpaper and monitor in its own config.json; they override project.json defaults, so a new default is only seen after the user resets the properties.",
+   "source": "Wallpaper Engine config.json (read only)"
+  },
+  {
+   "id": "image.layer",
+   "fact": "An image layer is three files plus a scene object: models/<n>.json {\"autosize\": true, \"material\": \"materials/<n>.json\"}, materials/<n>.json (one pass, shader genericimage4, blending translucent|additive, textures [\"<n>\"]) and materials/<n>.tex. The object carries image, origin (canvas pixels, y up from the bottom), scale, size (the picture's pixels), effects. `wpforge add-image` writes all of it.",
+   "source": "live capture, WE 2.8.52"
+  },
+  {
+   "id": "texture.tex_embedded",
+   "fact": "A .tex can hold a PNG or JPEG file as it is (TEXB0004 with a FreeImage format id: 13 PNG, 2 JPEG): any size, no power-of-two padding, file size of the picture. Flag bit 2 clamps at the edges; leave it off for textures that tile (noise, flow phase).",
+   "source": "live capture, WE 2.8.52; byte layout read from Workshop scenes"
+  },
+  {
+   "id": "texture.mask",
+   "fact": "An effect mask is a texture referenced as masks/<name> (file materials/masks/<name>.tex), single channel R8 or any image whose RED channel is read: 0 = effect off, 255 = full. It can be far smaller than the picture (512 px is plenty: masks are soft).",
+   "source": "live capture, WE 2.8.52"
+  },
+  {
+   "id": "effect.stock_install",
+   "fact": "A stock effect only works when its files are inside the project: effects/<name>/effect.json plus every file in its dependencies (materials/effects/*.json, shaders/effects/*.frag/.vert) and its textures. Referencing the engine's copy logs `Failed opening: materials/effects/<name>.json` and the layer renders WITHOUT the effect, with no other sign. `wpforge add-effect` copies them.",
+   "source": "live capture, WE 2.8.52"
+  },
+  {
+   "id": "effect.mask_slot",
+   "fact": "Each effect pass has its own texture slots; the mask slot differs per effect and per pass (the shader's sampler annotation says \"mode\":\"opacitymask\"). In scene.json the effect entry lists passes[i].textures = [null, \"masks/<name>\"] with null for slots left alone. `wpforge effects <name>` shows the slots.",
+   "source": "stock shaders + live capture, WE 2.8.52"
+  },
+  {
+   "id": "effect.flowmap",
+   "fact": "Flow effects (waterflow, shake's direction, fire) read a flow map, not an opacity mask: red/green hold the direction, 127 = still, read as (rg - 0.498) * 2. `wpforge mask --flow <degrees>` paints one from shapes.",
+   "source": "stock shaders + live capture, WE 2.8.52"
+  },
+  {
+   "id": "effect.flow_driven",
+   "fact": "Stock `shake` and `waterflow` displace pixels along the flow map in texture slot 1 (R,G = direction, 0.5 = none; default util/noflow = no motion). Their opacity-mask slot is a phase offset, not a region limit: with only an opacity mask they move nothing at any strength. Shake: offset = flow * sin(speed * time + phase) * strength^2.",
+   "source": "stock shader source + live capture (0% of the region changed with a mask, 98% with a flow map), WE 2.8.52"
+  },
+  {
+   "id": "effect.json_lenient",
+   "fact": "The engine's own effect and material JSON files contain trailing commas; a strict JSON parser rejects them.",
+   "source": "installed files"
+  },
+  {
+   "id": "particle.preset",
+   "fact": "Stock particle presets live in assets/presets/<group>/<name>/ with a preset.json listing the files to copy into the project (particles/, materials/, textures). The scene object has particle: \"particles/...json\" and instanceoverride {count, rate, size, speed, lifetime, alpha, colorn}: multipliers of the preset's own numbers, 1 = unchanged.",
+   "source": "live capture, WE 2.8.52"
+  },
+  {
+   "id": "pkg.format",
+   "fact": "scene.pkg: uint32 length + version string (PKGV0001..PKGV0024), uint32 entry count, entries {uint32 name length, name, uint32 offset, uint32 size}, then the file data. `wpforge unpack` / `wpforge study` read it.",
+   "source": "8 Workshop packages unpacked"
+  },
+  {
+   "id": "log.instance_id",
+   "fact": "Each line of log.txt starts `<UTC time>, <id>: `. The id belongs to one opened wallpaper instance (not the process, not the window thread); compiler output continues on following lines without a head. Errors of the render just started = lines whose id was not in the log before it.",
+   "source": "live capture, WE 2.8.52"
+  },
+  {
+   "id": "scenescript.binding",
+   "fact": "A SceneScript drives ONE property. In scene.json the property's value becomes {\"script\": \"<source>\", \"scriptproperties\": {<option>: <value>}, \"value\": <start value>}. Works on layer properties (origin, scale, angles, alpha, visible, color, text), particle instance overrides and effect values (constantshadervalues).",
+   "source": "Workshop scenes + live capture, WE 2.8.52"
+  },
+  {
+   "id": "scenescript.events",
+   "fact": "A script exports functions the engine calls: init(value) once, update(value) every frame (return the new value; a number expands to every component of a vector), destroy(), resizeScreen(size), applyUserProperties(changed), applyGeneralSettings(changed), cursorEnter/cursorLeave/cursorMove/cursorDown/cursorUp/cursorClick(event), mediaPlaybackChanged/mediaStatusChanged/mediaPropertiesChanged/mediaThumbnailChanged/mediaTimelineChanged(event).",
+   "source": "official SceneScript reference; init/update/text verified live capture, WE 2.8.52"
+  },
+  {
+   "id": "scenescript.globals",
+   "fact": "Globals: engine (frametime, runtime - rolls over, timeOfDay 0..1, canvasSize, screenResolution, userProperties, registerAudioBuffers, registerAsset, setTimeout, setInterval), input (cursorWorldPosition, cursorScreenPosition, cursorLeftDown), thisLayer (origin, scale, angles in degrees, visible, name, parallaxDepth; text layers also text, color, alpha, pointsize), thisScene (getLayer(name), enumerateLayers, createLayer, destroyLayer, sortLayer, bloom..., camera settings), shared (an object every script of the scene sees: how scripts talk), localStorage (get/set/delete, 100 KB), console.log. Vec2/Vec3 methods return new vectors (add, subtract, multiply, mix, length, normalize, copy).",
+   "source": "official SceneScript reference; engine.frametime, canvasSize, Vec3, shared, Date verified live capture, WE 2.8.52"
+  },
+  {
+   "id": "scenescript.options",
+   "fact": "`export var scriptProperties = createScriptProperties().addSlider({name, label, value, min, max, integer}).addCheckbox({name, label, value}).addText({name, label, value}).finish();` declares options; scene.json overrides them in scriptproperties, and an option can be tied to a user property with {\"user\": \"<key>\", \"value\": <v>}. Not in the official reference pages; used by the engine's own stock scripts.",
+   "source": "Workshop scenes + live capture, WE 2.8.52"
+  },
+  {
+   "id": "scenescript.cursor",
+   "fact": "Cursor events only reach a layer marked solid (\"solid\": true on the scene object; image and text layers). event.worldPosition is in canvas pixels, event.localPosition in the layer's own pixels. Scripts on a layer the cursor never touches still get update().",
+   "source": "official SceneScript reference (cursor events); the forge sets solid when a script uses them. Cursor reactions are NOT exercised by `capture`"
+  },
+  {
+   "id": "scenescript.modules",
+   "fact": "Importable modules: `import * as WEMath from 'WEMath'` (deg2rad and rad2deg are CONSTANTS to multiply by, not functions; smoothStep(min, max, v), mix(a, b, v)), 'WEColor' (rgb2hsv, hsv2rgb, normalizeColor, expandColor), 'WEVector' (angleVector2(degrees), vectorAngle2(vec2)).",
+   "source": "assets/scripts/jsmodules + live capture, WE 2.8.52 (calling WEMath.deg2rad() throws)"
+  },
+  {
+   "id": "scenescript.audio",
+   "fact": "`const audio = engine.registerAudioBuffers(engine.AUDIO_RESOLUTION_16)` (16, 32 or 64) at the top of the script, never inside update. audio.average / .left / .right are arrays, index 0 = deepest bass; values about 0..1 and can exceed 1.",
+   "source": "official SceneScript reference; not exercised by capture (no sound in a test render)"
+  },
+  {
+   "id": "scenescript.errors",
+   "fact": "A script that throws logs `Uncaught <Type>Error: <message> (line N, col M)` to log.txt under the wallpaper's instance id and the property keeps its start value. `wpforge capture` reports these as errors and fails.",
+   "source": "live capture, WE 2.8.52"
+  },
+  {
+   "id": "scenescript.dynamic",
+   "fact": "thisScene.createLayer(<asset path | config object | asset handle>) and destroyLayer(layer) spawn and remove layers at run time (bullets, pickups); engine.registerAsset('<path>') must be called with a literal string at the top of the script so the asset ships with the wallpaper. emitParticles(count), play(), pause(), stop() exist on particle layers.",
+   "source": "official SceneScript reference; NOT verified by the forge"
+  },
+  {
+   "id": "text.layer",
+   "fact": "A text layer is a scene object with text, font (systemfont_<name>, or fonts/<file>.ttf|otf inside the project), pointsize, size (the text box), padding, horizontalalign, verticalalign, color, alpha. A script on `text` replaces the string every frame (clock, score).",
+   "source": "live capture, WE 2.8.52"
+  },
+  {
+   "id": "sound.layer",
+   "fact": "A sound layer: {sound: [\"sounds/<file>\"], playbackmode: loop|random|single, volume, mintime, maxtime, startsilent}. People often mute wallpaper audio: sound is garnish.",
+   "source": "Workshop scenes; not exercised by capture"
+  },
+  {
+   "id": "binding.layer_user",
+   "fact": "Any layer property, effect value, effect visibility, particle override or script option can be tied to a user property: {\"user\": \"<key>\", \"value\": <default>}. Checkbox toggles for particles and optional layers are the settings people use most.",
+   "source": "Workshop scenes + live capture, WE 2.8.52 (validate + render)"
+  },
+  {
+   "id": "scene.motion_reference",
+   "fact": "Measured on eight strong Workshop scenes (6 frames, 1 s apart, 1920x1080): in animated ones 41-100% of the picture changes over the capture (median 90%) and 8-63% of pixels change between neighbouring frames; a deliberately calm room scene measures 4% / 0.9%. The scene gate only asks for 10% / 1%: enough to prove it lives, not a quality score.",
+   "source": "wpforge capture metrics"
+  },
+  {
+   "id": "perf.budget",
+   "fact": "Official performance guidance: keep texture memory under roughly 300 MB, prefer `blur` to `blurprecise`, at most 4 lights, HDR and bloom cost extra; every effect on a full-screen layer is one or more full-screen passes. `wpforge review` estimates texture memory and counts expensive effects.",
+   "source": "official performance guide (docs.wallpaperengine.io)"
+  },
+  {
+   "id": "cli.control",
+   "fact": "wallpaper32/64.exe -control openWallpaper -file <project.json> [-monitor N | -playInWindow <title> -width -height -x -y -borderless], closeWallpaper [-location <title>], applyProperties -properties RAW~({json})~END, getWallpaper, pause, stop, play, mute.",
+   "source": "official command line documentation; openWallpaper/closeWallpaper live capture, WE 2.8.52"
+  },
+  {
+   "id": "project.types",
+   "fact": "project.json type is scene (file scene.json), web (file index.html: a page in an embedded browser, heavier than a scene) or video (file <name>.mp4). The forge authors scenes; it validates, captures, versions and packages all three.",
+   "source": "installed files + Workshop projects"
+  }
+ ]
 }

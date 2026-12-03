@@ -53,6 +53,10 @@ Create a scene project from a template (in WE myprojects, or --into a folder)
 | `--height` | no | canvas height |
 | `--into` | no | existing or new folder to build in |
 | `--force` | no | replace an existing scene with layers (backup kept in .wpforge) |
+| `--image` | no | start from a still picture (PNG/JPEG) instead of a template: it becomes the first layer |
+| `--fit` | no | with --image: how the picture fills the canvas |
+| `--layer-name` | no | with --image: name of the picture layer (default picture) |
+| `--profile` | no | gate profile: oled (true black) or scene (a picture that lives); default oled, scene with --image |
 
 ## `wpforge validate`
 
@@ -62,6 +66,7 @@ Structural validation (files, effects, bindings, shader lint, OLED scene setting
 |---|---|---|
 | `project` | yes | project folder or name under myprojects |
 | `--no-oled` | no | skip OLED scene rules |
+| `--profile` | no | override the project's gate profile |
 
 ## `wpforge lint`
 
@@ -81,12 +86,15 @@ Render in a WE pop-out window, grab PNG frames, run the OLED gate (desktop untou
 | `--frames` | no | frames to grab (default 4) |
 | `--interval` | no | ms between frames (default 2000) |
 | `--wait` | no | ms to wait for load (default 6000) |
-| `--width` | no | window width (default 1920) |
-| `--height` | no | window height (default 1080) |
+| `--width` | no | window width (default: the canvas's shape inside 1920x1080) |
+| `--height` | no | window height |
 | `--out` | no | output folder (default <project>/.wpforge/captures/<ts>) |
 | `--preview` | no | write preview.jpg and set it in project.json |
 | `--no-gate` | no | report OLED metrics without failing on them |
 | `--keep-open` | no | leave the pop-out window open |
+| `--title` | no | pop-out window title (default: unique per run, so parallel captures never mix) |
+| `--profile` | no | override the project's gate profile |
+| `--still-camera` | no | render a copy with camera shake and parallax off, so motion.jpg shows which regions move |
 
 ## `wpforge sweep`
 
@@ -98,19 +106,22 @@ Gate the whole animation cycle: temp copy with a shortened PERIOD, frames across
 | `--period` | no | compressed cycle length in seconds (default 40) |
 | `--frames` | no | frames across the cycle (default 16) |
 | `--wait` | no | ms to wait for load (default 6000) |
-| `--width` | no | window width (default 1920) |
-| `--height` | no | window height (default 1080) |
+| `--width` | no | window width (default: the canvas's shape inside 1920x1080) |
+| `--height` | no | window height |
 | `--out` | no | output folder (default <project>/.wpforge/captures/sweep-<ts>) |
 | `--no-gate` | no | report without failing |
 | `--keep-open` | no | leave the pop-out window open |
+| `--title` | no | pop-out window title (default: unique per run) |
+| `--profile` | no | override the project's gate profile |
 
 ## `wpforge oled-check`
 
-Re-run the OLED gate on a saved capture.json
+Re-run the gate on a saved capture.json
 
 | Argument | Required | Description |
 |---|---|---|
 | `capture_json` | yes | path to capture.json |
+| `--profile` | no | gate profile (default: the one the capture used) |
 
 ## `wpforge apply`
 
@@ -141,6 +152,8 @@ Write a .tex texture from a PNG or an mp4 (video texture), or read a .tex header
 | `src` | yes | input PNG, mp4 or .tex |
 | `out` | no | output .tex (image, video) |
 | `--size` | no | video size WxH when ffprobe is not installed |
+| `--raw` | no | image: store uncompressed RGBA (PNG only) instead of embedding the file |
+| `--repeat` | no | image: tile the texture instead of clamping at its edges (noise, patterns) |
 
 ## `wpforge package`
 
@@ -150,3 +163,271 @@ Zip runtime files only (no docs, state, cache, backups); reproducible bytes
 |---|---|---|
 | `project` | yes | project folder or name |
 | `--out` | no | output folder (default <project>/.wpforge/dist) |
+| `--exclude` | no | leave files out (e.g. art/*, *.psd); repeatable; wpforge.json "exclude" does the same for good |
+
+## `wpforge effects`
+
+List the stock effects of the installed Wallpaper Engine, or one effect's values, mask and textures
+
+| Argument | Required | Description |
+|---|---|---|
+| `name` | no | effect name, e.g. waterwaves |
+
+## `wpforge particles`
+
+List the stock particle presets, or one preset's numbers
+
+| Argument | Required | Description |
+|---|---|---|
+| `name` | no | preset id, e.g. fog1 |
+
+## `wpforge recipes`
+
+Tuned recipes: which effect or preset brings which part of a picture to life, with values
+
+| Argument | Required | Description |
+|---|---|---|
+| `id` | no | recipe id, e.g. hair-sway |
+
+## `wpforge layers`
+
+List a scene's layers with their effects (back to front)
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | yes | project folder or name |
+
+## `wpforge add-image`
+
+Import a PNG or JPEG as an image layer (on top of the existing layers)
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | yes | project folder or name |
+| `image` | yes | PNG or JPEG file |
+| `--name` | no | layer name (default: the file name) |
+| `--fit` | no | size when no --scale is given (default cover) |
+| `--x` | no | centre x in canvas pixels from the left (default: centre) |
+| `--y` | no | centre y in canvas pixels from the top (default: centre) |
+| `--scale` | no | scale factor (overrides --fit) |
+| `--alpha` | no | opacity 0..1 |
+| `--blend` | no | add = light layers (glows, rays) on top |
+| `--parallax` | no | parallax depth (0 = fixed; larger moves more with the mouse) |
+
+## `wpforge add-effect`
+
+Add a stock effect (or a recipe) to a layer, limited by a mask
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | yes | project folder or name |
+| `layer` | yes | layer name or id (see `wpforge layers`) |
+| `effect` | yes | stock effect name (see `wpforge effects`) or recipe id (see `wpforge recipes`) |
+| `--mask` | no | mask texture, e.g. masks/hair (from `wpforge mask`) |
+| `--set` | no | effect value; repeatable (vectors: "0.1 0.1") |
+| `--texture` | no | other texture by kind or slot, e.g. flowmask=masks/drift, depth=depth |
+| `--flow` | no | for effects that push along a flow map (shake, waterflow): direction in degrees (0 right, 90 up); the flow map is made from --mask |
+| `--combo` | no | shader switch; repeatable |
+
+## `wpforge add-particles`
+
+Add a stock particle preset (or a recipe) at a position
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | yes | project folder or name |
+| `preset` | yes | preset id (see `wpforge particles`) or recipe id (see `wpforge recipes`) |
+| `--x` | no | x in canvas pixels from the left (default: centre) |
+| `--y` | no | y in canvas pixels from the top (default: centre) |
+| `--scale` | no | size of the whole system (default 1, or the recipe's) |
+| `--set` | no | override: count, rate, size, speed, lifetime, alpha (multipliers), color |
+| `--name` | no | layer name |
+| `--angle` | no | rotation in degrees |
+| `--parallax` | no | parallax depth |
+
+## `wpforge scripts`
+
+SceneScript library: ready scripts for motion, cursor and click reactions, music, clock and small games
+
+| Argument | Required | Description |
+|---|---|---|
+| `id` | no | script id, e.g. cursor-follow (prints options and source) |
+
+## `wpforge add-script`
+
+Bind a script to a layer property or an effect value (library id or your own .js)
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | yes | project folder or name |
+| `layer` | yes | layer name or id |
+| `property` | yes | origin, scale, angles, alpha, visible, color, text; a particle override (rate, count, ...); or an effect value with --effect |
+| `script` | yes | library id (see `wpforge scripts`) or a .js file |
+| `--set` | no | script option; repeatable |
+| `--effect` | no | effect id: bind to that effect's value instead of a layer property |
+
+## `wpforge add-text`
+
+Add a text layer (titles, clock, date, score)
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | yes | project folder or name |
+| `text` | yes | the text (\n for a new line); a text script replaces it at run time |
+| `--x` | no | centre x in canvas pixels from the left (default: centre) |
+| `--y` | no | centre y in canvas pixels from the top (default: centre) |
+| `--size` | no | point size (default 32) |
+| `--font` | no | systemfont_<name>, a bundled font name, or a .ttf/.otf file |
+| `--color` | no | "r g b" 0..1 (default white) |
+| `--alpha` | no | opacity 0..1 |
+| `--align` | no | horizontal alignment |
+| `--name` | no | layer name |
+| `--parallax` | no | parallax depth |
+
+## `wpforge add-sound`
+
+Add a sound layer (ambience or music loop, or random one-shots)
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | yes | project folder or name |
+| `sound` | yes | mp3, ogg, wav, flac or m4a file (copied into the project) |
+| `--volume` | no | 0..1 (default 0.5) |
+| `--mode` | no | playback mode (default loop) |
+| `--name` | no | layer name |
+
+## `wpforge add-property`
+
+Add a user setting (checkbox, slider, colour, list, text) and tie it to layers, effects or script options
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | yes | project folder or name |
+| `key` | yes | property key: lower-case letters, digits, _ |
+| `--type` | no | default bool (a checkbox) |
+| `--label` | no | text shown in Wallpaper Engine |
+| `--value` | no | start value |
+| `--min` | no | slider minimum |
+| `--max` | no | slider maximum |
+| `--step` | no | slider step |
+| `--option` | no | combo entry; repeatable |
+| `--bind` | no | <layer>.<property> | <layer>.effect<id>[.<value>] | <layer>.script.<property>.<option> | <layer>.particle.<override>; repeatable |
+
+## `wpforge mask`
+
+Make an effect mask from shapes (0..1 coordinates of the layer image) or from a PNG; writes an overlay to look at
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | yes | project folder or name |
+| `name` | yes | mask name, e.g. hair |
+| `--shapes` | no | JSON list of shapes (ellipse, rect, polygon, gradient) or @file.json |
+| `--image` | no | a PNG whose red channel is the mask (from a segmentation or paint tool) |
+| `--layer` | no | layer the mask is for (default: the first image layer) |
+| `--size` | no | long side of the mask in pixels (default 512; masks are soft) |
+| `--flow` | no | make a flow map instead: direction in degrees (0 right, 90 up) for waterflow, shake, fire |
+
+## `wpforge grid`
+
+Draw a labelled 0..1 coordinate grid over an image so regions can be written down as mask shapes
+
+| Argument | Required | Description |
+|---|---|---|
+| `image` | yes | image file, or a project (then --layer picks the layer) |
+| `--layer` | no | layer name when the first argument is a project |
+| `--out` | no | output JPEG (default: temp folder) |
+| `--step` | no | grid spacing (default 0.1) |
+
+## `wpforge set-layer`
+
+Move, scale, fade, rename or reorder a layer
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | yes | project folder or name |
+| `layer` | yes | layer name or id |
+| `--x` | no | centre x in canvas pixels from the left |
+| `--y` | no | centre y in canvas pixels from the top |
+| `--scale` | no | new scale factor |
+| `--scale-by` | no | multiply the current scale (1.04 = 4%% overscan so parallax and camera shake never show the edge) |
+| `--alpha` | no | opacity 0..1 |
+| `--parallax` | no | parallax depth (0 fixed; background 0.3, subject 0.6, foreground 1) |
+| `--visible` | no | true or false |
+| `--angle` | no | rotation in degrees |
+| `--name` | no | new layer name |
+| `--order` | no | draw order: top = in front of everything |
+
+## `wpforge add-light`
+
+Add a generated soft glow layer (lamp halo, sun patch, cursor light); needs no art
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | yes | project folder or name |
+| `--x` | no | centre x in canvas pixels from the left (default: centre) |
+| `--y` | no | centre y in canvas pixels from the top (default: centre) |
+| `--size` | no | diameter in canvas pixels (default 600) |
+| `--color` | no | "r g b" 0..1 (default warm white) |
+| `--alpha` | no | strength 0..1 (default 0.4) |
+| `--name` | no | layer name (default light) |
+| `--parallax` | no | parallax depth |
+
+## `wpforge cut`
+
+Lift an object out of a picture layer onto its own layer, in place, so it can move or be clicked
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | yes | project folder or name |
+| `name` | yes | name of the new layer, e.g. crab |
+| `--shapes` | no | outline of the object: JSON list of shapes (0..1 coordinates) or @file.json |
+| `--box` | no | or a plain rectangle: x0,y0,x1,y1 in 0..1 coordinates |
+| `--layer` | no | layer to cut from (default: the first image layer) |
+| `--fill` | no | patch the hole in the picture from its surroundings (plain backgrounds; original texture backed up) |
+
+## `wpforge remove`
+
+Remove a layer, or one effect of a layer
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | yes | project folder or name |
+| `layer` | yes | layer name or id |
+| `--effect` | no | effect id to remove (see `wpforge layers`) |
+
+## `wpforge scene-set`
+
+Set scene options: bloom, hdr, cameraparallax, camerashake and their amounts
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | yes | project folder or name |
+| `values` | yes | e.g. bloom=true bloomstrength=1.2 cameraparallax=true |
+
+## `wpforge unpack`
+
+Extract a scene.pkg
+
+| Argument | Required | Description |
+|---|---|---|
+| `pkg` | yes | scene.pkg |
+| `out` | yes | output folder |
+
+## `wpforge study`
+
+Take a scene apart to learn from it: layers, effects with values and masks, particles, scripts, textures
+
+| Argument | Required | Description |
+|---|---|---|
+| `source` | yes | scene.pkg, project folder, or the Workshop id of a subscribed wallpaper |
+| `--out` | no | where to unpack (default: temp folder) |
+| `--textures` | no | also decode every texture to PNG/JPEG to look at |
+| `--full` | no | print every layer, effect and script instead of the short recipe |
+
+## `wpforge review`
+
+Judge a scene against what strong Workshop scenes are made of; returns a level and a to-do list
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | yes | project folder or name |

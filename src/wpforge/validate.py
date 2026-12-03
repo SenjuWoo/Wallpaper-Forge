@@ -1,9 +1,13 @@
-"""Structural validation of a WE scene project (no engine needed). Runtime proof is `capture`, a separate tier."""
+"""Structural validation of a Wallpaper Engine project (no engine needed). Runtime proof is `capture`, a separate tier.
+
+Covers scene projects in full (layers, textures, effects, masks, particles, bindings, shader lint) and the basics of web and
+video projects (entry file, title, preview). The OLED scene rules apply to projects on the `oled` profile only.
+"""
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
+from . import assets as A
 from . import project as P
 from . import shader
 
@@ -16,7 +20,105 @@ def _vec3(s) -> list[float] | None:
         return None
 
 
-def validate(proj: Path, assets: Path | None = None, oled: bool = True) -> dict:
+def _exists(proj: Path, assets: Path | None, rel: str) -> bool:
+    return (proj / rel).is_file() or bool(assets and (assets / rel).is_file())
+
+
+def _pass_keys(proj: Path, assets: Path | None, effect_json: dict) -> list[dict | None]:
+    """Material keys of each pass's shader (fragment + vertex annotations); None where the files cannot be read."""
+    out = []
+    for ps in effect_json.get("passes", []) or []:
+        keys = None
+        mat = ps.get("material")
+        try:
+            mfile = next((r / mat for r in (proj, assets) if r and mat and (r / mat).is_file()), None)
+            if mfile:
+                sh = (A.read_json(mfile).get("passes") or [{}])[0].get("shader", "")
+                src = ""
+                for ext in (".frag", ".vert"):
+                    f = next((r / "shaders" / (sh + ext) for r in (proj, assets) if r and (r / "shaders" / (sh + ext)).is_file()), None)
+                    if f:
+                        src += f.read_text(encoding="utf-8", errors="replace") + "\n"
+                if src:
+                    keys = shader.material_keys(src)
+        except (OSError, ValueError):
+            keys = None
+        out.append(keys)
+    return out
+
+
+def _check_effects(proj: Path, assets: Path | None, o: dict, props: dict, errors: list, warnings: list) -> None:
+    lname = o.get("name")
+    for e in o.get("effects", []) or []:
+        ef = e.get("file", "")
+        local = proj / ef
+        if not local.is_file():
+            if not (assets and (assets / ef).is_file()):
+                (errors if assets else warnings).append(f"layer {lname!r}: effect {ef} not found")
+            elif "/workshop/" not in ef:
+                # a stock effect's materials and shaders live inside the engine's effect folder; without a copy in the
+                # project the engine logs "Failed opening: materials/effects/<name>.json" and skips the effect
+                errors.append(f"layer {lname!r}: stock effect {ef} is not installed in the project; add it with `wpforge add-effect`")
+            continue
+        try:
+            ej = A.read_json(local)
+        except ValueError as x:
+            errors.append(f"effect {ef} is not JSON: {x}")
+            continue
+        for dep in ej.get("dependencies", []):
+            if not _exists(proj, assets, dep):
+                errors.append(f"effect {ef}: dependency {dep} missing")
+        if ej.get("group") == "localeffects":        # the project's own shader: hold it to the dialect rules
+            for dep in ej.get("dependencies", []):
+                if dep.endswith(".frag") and (proj / dep).is_file():
+                    lint = shader.lint((proj / dep).read_text(encoding="utf-8"))
+                    errors += [f"{dep}: {x}" for x in lint["errors"]]
+                    warnings += [f"{dep}: {x}" for x in lint["warnings"]]
+        pkeys = _pass_keys(proj, assets, ej)
+        passes = e.get("passes", []) or []
+        if len(passes) > len(pkeys):
+            errors.append(f"layer {lname!r} effect {ef}: {len(passes)} passes in the scene, {len(pkeys)} in the effect")
+        for i, ps in enumerate(passes):
+            keys = pkeys[i] if i < len(pkeys) else None
+            for k, v in (ps.get("constantshadervalues") or {}).items():
+                if keys is not None and k not in keys:
+                    errors.append(f"layer {lname!r} effect {ef}: value '{k}' is not a material key of the shader ({', '.join(keys)})")
+                if isinstance(v, dict) and "user" in v:
+                    uname = v["user"] if isinstance(v["user"], str) else v["user"].get("name")
+                    if uname not in props:
+                        errors.append(f"layer {lname!r}: '{k}' bound to unknown user property '{uname}'")
+                    elif keys and keys.get(k, {}).get("type") == "color" and props[uname].get("type") != "color":
+                        errors.append(f"'{k}' is a colour uniform bound to a {props[uname].get('type')} property")
+            for t in ps.get("textures") or []:
+                if t and not _exists(proj, assets, f"materials/{t}.tex"):
+                    (errors if assets else warnings).append(f"layer {lname!r} effect {ef}: texture materials/{t}.tex missing")
+
+
+def _check_image(proj: Path, assets: Path | None, o: dict, errors: list, warnings: list) -> None:
+    img = o.get("image")
+    lname = o.get("name")
+    bucket = errors if assets else warnings
+    if not _exists(proj, assets, img):
+        bucket.append(f"layer {lname!r}: model {img} not found in project{' or WE assets' if assets else ' (WE assets not checked)'}")
+        return
+    if not (proj / img).is_file():
+        return                                            # an engine model (solid layer, compose layer): nothing to follow
+    try:
+        model = A.read_json(proj / img)
+        mat = model.get("material")
+        if not mat or not (proj / mat).is_file():
+            if not (mat and assets and (assets / mat).is_file()):
+                errors.append(f"layer {lname!r}: material {mat} missing")
+            return
+        for ps in A.read_json(proj / mat).get("passes", []):
+            for t in ps.get("textures") or []:
+                if t and not _exists(proj, assets, f"materials/{t}.tex"):
+                    bucket.append(f"layer {lname!r}: texture materials/{t}.tex missing")
+    except ValueError as x:
+        errors.append(f"layer {lname!r}: {x}")
+
+
+def validate(proj: Path, assets: Path | None = None, oled: bool = True, profile: str | None = None) -> dict:
     errors: list[str] = []
     warnings: list[str] = []
     info: dict = {}
@@ -27,19 +129,35 @@ def validate(proj: Path, assets: Path | None = None, oled: bool = True) -> dict:
         pj = P.read_json(pjp)
     except ValueError as e:
         return {"ok": False, "errors": [f"project.json is not JSON: {e}"], "warnings": [], "info": {}}
-    if pj.get("type") != "scene":
-        errors.append(f"project.json type is {pj.get('type')!r}; this validator covers scene wallpapers")
+    ptype = str(pj.get("type", "")).lower()
+    prof = P.profile(proj, profile)
+    info["type"], info["profile"] = ptype, prof
+    if ptype not in ("scene", "web", "video"):
+        errors.append(f"project.json type is {pj.get('type')!r}; expected scene, web or video")
     if not pj.get("title"):
         errors.append("project.json has no title")
-    sfile = proj / pj.get("file", "scene.json")
-    if not sfile.is_file():
-        return {"ok": False, "errors": errors + [f"scene file {sfile.name} missing"], "warnings": warnings, "info": info}
+    entry = pj.get("file") or {"scene": "scene.json", "web": "index.html"}.get(ptype, "")
+    sfile = proj / entry
+    if not entry or not sfile.is_file():
+        return {"ok": False, "errors": errors + [f"entry file {entry or '(none)'} missing"], "warnings": warnings, "info": info}
     prev = pj.get("preview")
     if not prev:
         warnings.append("no preview image in project.json (Workshop and the WE browser show a blank tile); `wpforge capture --preview` makes one")
     elif not (proj / prev).is_file():
         errors.append(f"preview '{prev}' does not exist")
     props = pj.get("general", {}).get("properties", {})
+    for k, d in props.items():
+        if d.get("type") == "slider":
+            try:
+                lo, hi, val = float(d["min"]), float(d["max"]), float(d["value"])
+                if not lo <= val <= hi:
+                    errors.append(f"property {k}: value {val} outside [{lo}, {hi}]")
+            except (KeyError, ValueError, TypeError):
+                errors.append(f"property {k}: slider needs numeric min/max/value")
+    info["properties"] = [k for k in props if k != "schemecolor"]
+    if ptype != "scene":
+        info["entry"] = entry                             # web and video: the engine runs the file as it is
+        return {"ok": not errors, "errors": errors, "warnings": warnings, "info": info}
     try:
         scene = P.read_json(sfile)
     except ValueError as e:
@@ -50,7 +168,7 @@ def validate(proj: Path, assets: Path | None = None, oled: bool = True) -> dict:
     info["layers"] = len(scene.get("objects", []))
     if not scene.get("objects"):
         warnings.append("scene has no layers")
-    if oled:
+    if oled and prof == "oled":
         cc = _vec3(gen.get("clearcolor", "0.7 0.7 0.7"))
         if cc is None or any(c > 0 for c in cc):
             errors.append(f"OLED: clearcolor is {gen.get('clearcolor')!r}; set '0 0 0' so uncovered pixels are off")
@@ -60,50 +178,13 @@ def validate(proj: Path, assets: Path | None = None, oled: bool = True) -> dict:
             warnings.append("OLED: HDR is on; check blacks with capture")
     ids: set = set()
     for o in scene.get("objects", []):
-        oid = o.get("id")
-        if oid in ids:
-            errors.append(f"duplicate object id {oid}")
-        ids.add(oid)
-        img = o.get("image")
-        if img and not (proj / img).is_file() and not (assets and (assets / img).is_file()):
-            (errors if assets else warnings).append(f"layer {o.get('name')!r}: model {img} not found in project{' or WE assets' if assets else ' (WE assets not checked)'}")
-        for e in o.get("effects", []) or []:
-            ef = e.get("file", "")
-            local = proj / ef
-            if local.is_file():
-                ej = P.read_json(local)
-                for dep in ej.get("dependencies", []):
-                    if not (proj / dep).is_file():
-                        errors.append(f"effect {ef}: dependency {dep} missing")
-                frag_rel = next((d for d in ej.get("dependencies", []) if d.endswith(".frag")), None)
-                keys = {}
-                if frag_rel and (proj / frag_rel).is_file():
-                    frag = (proj / frag_rel).read_text(encoding="utf-8")
-                    keys = shader.material_keys(frag)
-                    lint = shader.lint(frag)
-                    errors += [f"{frag_rel}: {x}" for x in lint["errors"]]
-                    warnings += [f"{frag_rel}: {x}" for x in lint["warnings"]]
-                for ps in e.get("passes", []) or []:
-                    for k, v in (ps.get("constantshadervalues") or {}).items():
-                        if keys and k not in keys:
-                            errors.append(f"layer {o.get('name')!r} effect {ef}: value '{k}' is not a material key of the shader ({', '.join(keys)})")
-                        if isinstance(v, dict) and "user" in v:
-                            uname = v["user"] if isinstance(v["user"], str) else v["user"].get("name")
-                            if uname not in props:
-                                errors.append(f"layer {o.get('name')!r}: '{k}' bound to unknown user property '{uname}'")
-                            elif keys.get(k, {}).get("type") == "color" and props[uname].get("type") != "color":
-                                errors.append(f"'{k}' is a colour uniform bound to a {props[uname].get('type')} property")
-            elif assets and (assets / ef).is_file():
-                pass
-            else:
-                (errors if assets else warnings).append(f"layer {o.get('name')!r}: effect {ef} not found")
-    for k, d in props.items():
-        if d.get("type") == "slider":
-            try:
-                lo, hi, val = float(d["min"]), float(d["max"]), float(d["value"])
-                if not lo <= val <= hi:
-                    errors.append(f"property {k}: value {val} outside [{lo}, {hi}]")
-            except (KeyError, ValueError, TypeError):
-                errors.append(f"property {k}: slider needs numeric min/max/value")
-    info["properties"] = [k for k in props if k != "schemecolor"]
+        for oid in [o.get("id")] + [e.get("id") for e in o.get("effects", []) or []]:
+            if oid is not None and oid in ids:
+                errors.append(f"duplicate id {oid} (layer {o.get('name')!r})")
+            ids.add(oid)
+        if o.get("image"):
+            _check_image(proj, assets, o, errors, warnings)
+        if o.get("particle") and not _exists(proj, assets, o["particle"]):
+            (errors if assets else warnings).append(f"layer {o.get('name')!r}: particle system {o['particle']} missing")
+        _check_effects(proj, assets, o, props, errors, warnings)
     return {"ok": not errors, "errors": errors, "warnings": warnings, "info": info}

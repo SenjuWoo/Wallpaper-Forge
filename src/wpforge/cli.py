@@ -12,7 +12,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from . import __version__, capture as C, oled, project as P, shader, templates as T, tex as X, validate as V, we
+from . import __version__, capture as C, cli_scene, oled, project as P, scene as S, shader, templates as T, tex as X, validate as V, we
 
 FORGE_ROOT = Path(__file__).resolve().parents[2]
 DATA = FORGE_ROOT / "data"
@@ -106,7 +106,9 @@ def cmd_plan(a) -> int:
     return emit({"command": "plan", "task": a.task, "route": best["id"], "summary": best["summary"], "steps": best["steps"],
                  "facts": [facts[i] for i in best["facts"] if i in facts], "avoid": best["avoid"],
                  "oled_rules": _data("oled-rules.json")["design_rules"] if "oled" in words else None,
-                 "alternatives": [r["id"] for s, r in scored[1:] if s > 0]})
+                 "alternatives": [r["id"] for s, r in scored[1:] if s > 0],
+                 "playbook": str(Path(__file__).resolve().parents[2] / "docs" / "PLAYBOOK.md"),
+                 "read_first": "the playbook, once: what a strong scene is made of and how to build each part"})
 
 
 def cmd_facts(a) -> int:
@@ -139,20 +141,53 @@ def cmd_new(a) -> int:
             return emit({"command": "new", "error": "name: lower-case letters, digits, - and _"}, EXIT_USAGE)
         dest = Path(inst.projects) / a.name
     try:
-        r = T.scaffold(a.template, dest, title=a.title, width=a.width, height=a.height, force=a.force)
+        if a.image:
+            r = _new_from_image(a, dest)
+        else:
+            r = T.scaffold(a.template, dest, title=a.title, width=a.width, height=a.height, force=a.force)
+            if a.profile:
+                P.set_forge_config(dest, profile=a.profile)
     except (FileNotFoundError, FileExistsError, ValueError) as e:
         return emit({"command": "new", "error": str(e)}, EXIT_FAIL)
     for f, text in (("VERSION", "0.1.0\n"),):
         if not (dest / f).exists():
             P.write_text(dest / f, text)
     v = V.validate(dest, Path(we.find_install().assets) if we.find_install() else None)
-    return emit({"command": "new", **r, "validate": v, "next": f"wpforge capture \"{dest}\" --preview"}, EXIT_OK if v["ok"] else EXIT_FAIL)
+    nxt = (f"wpforge grid \"{dest}\"  (look at it, write regions down), then wpforge recipes / mask / add-effect / add-particles, "
+           f"wpforge capture \"{dest}\" --preview, wpforge review \"{dest}\"") if a.image else f"wpforge capture \"{dest}\" --preview"
+    return emit({"command": "new", **r, "validate": v, "next": nxt}, EXIT_OK if v["ok"] else EXIT_FAIL)
+
+
+def _new_from_image(a, dest: Path) -> dict:
+    """A scene whose first layer is the picture. The canvas takes the picture's own size unless --width/--height say
+    otherwise; the profile is `scene` (judged as a picture that lives) unless --profile oled asks for the true-black gate."""
+    img = Path(a.image)
+    if not img.is_file():
+        raise FileNotFoundError(f"image not found: {img}")
+    _, iw, ih = X.image_size(img.read_bytes())
+    w, h = int(a.width or iw), int(a.height or ih)
+    sj = dest / "scene.json"
+    if sj.is_file() and P.read_json(sj).get("objects") and not a.force:
+        raise FileExistsError(f"{sj} already has layers; pass --force to replace (a backup is kept)")
+    dest.mkdir(parents=True, exist_ok=True)
+    backed = P.backup(dest) if (sj.is_file() or (dest / "project.json").is_file()) else None
+    pj = P.base_project(a.title or dest.name.replace("_", " ").replace("-", " ").title())
+    if (dest / "project.json").is_file():
+        old = P.read_json(dest / "project.json")
+        for k in ("workshopid", "workshopurl", "contentrating", "visibility", "preview", "monetization", "approved"):
+            if k in old:
+                pj[k] = old[k]
+    P.write_json(dest / "project.json", pj)
+    P.write_json(sj, P.base_scene(w, h, "0 0 0"))
+    P.set_forge_config(dest, profile=a.profile or "scene")
+    layer = S.add_image_layer(dest, img, name=a.layer_name or "picture", fit=a.fit)
+    return {"project": str(dest), "canvas": [w, h], "profile": a.profile or "scene", "layer": layer, "backup": str(backed) if backed else None}
 
 
 def cmd_validate(a) -> int:
     proj = _project(a.project)
     inst = we.find_install()
-    v = V.validate(proj, Path(inst.assets) if inst else None, oled=not a.no_oled)
+    v = V.validate(proj, Path(inst.assets) if inst else None, oled=not a.no_oled, profile=a.profile)
     v["engine_assets_checked"] = bool(inst)
     return emit({"command": "validate", "project": str(proj), **v}, EXIT_OK if v["ok"] else EXIT_FAIL)
 
@@ -173,24 +208,75 @@ def cmd_capture(a) -> int:
     if not (proj / "project.json").is_file():
         return emit({"command": "capture", "project": str(proj), "error": f"no project.json in {proj}"}, EXIT_USAGE)
     out = Path(a.out) if a.out else proj / ".wpforge" / "captures" / _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    if getattr(a, "still_camera", False) and (proj / "scene.json").is_file():
+        # camera shake and parallax move every pixel, which hides which REGIONS move: render a copy without them
+        import tempfile
+        tmp = Path(tempfile.mkdtemp(prefix="wpforge-still-"))
+        try:
+            for f in P.runtime_files(proj):
+                dst = tmp / f.relative_to(proj)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, dst)
+            scene = P.read_json(tmp / "scene.json")
+            scene.get("general", {}).update(camerashake=False, cameraparallax=False)
+            P.write_json(tmp / "scene.json", scene)
+            a.preview = False
+            a.no_gate = True                      # a diagnostic view: the real scene is gated by a normal capture
+            return _capture_report(a, inst, tmp, out, "capture-still-camera", profile_of=proj)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
     return _capture_report(a, inst, proj, out, "capture")
 
 
-def _capture_report(a, inst, proj: Path, out: Path, command: str, gate_skip: tuple = ()) -> int:
+def _window_size(proj: Path, width: int | None, height: int | None) -> tuple[int, int, str | None]:
+    """The capture window. By default it takes the canvas's own shape (inside 1920x1080), so the whole picture is in the
+    frames; a window of another shape shows a cropped middle, and the numbers then describe only that part."""
+    cw = ch = None
+    try:
+        o = P.read_json(proj / "scene.json")["general"]["orthogonalprojection"]
+        cw, ch = float(o["width"]), float(o["height"])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    if width and height:
+        note = None
+        if cw and ch and abs(width / height - cw / ch) > 0.02:
+            note = (f"the window ({width}x{height}) is not the canvas's shape ({int(cw)}x{int(ch)}): the frames show a cropped part of the "
+                    "scene; leave --width/--height out to see all of it")
+        return int(width), int(height), note
+    if not (cw and ch):
+        return int(width or 1920), int(height or 1080), None
+    if width:
+        return int(width), max(2, int(round(width * ch / cw / 2)) * 2), None
+    if height:
+        return max(2, int(round(height * cw / ch / 2)) * 2), int(height), None
+    k = min(1920 / cw, 1080 / ch)
+    return max(2, int(round(cw * k / 2)) * 2), max(2, int(round(ch * k / 2)) * 2), None
+
+
+def _capture_report(a, inst, proj: Path, out: Path, command: str, gate_skip: tuple = (), profile_of: Path | None = None) -> int:
+    a.width, a.height, size_note = _window_size(proj, a.width, a.height)
     r = C.capture(inst, proj, out, frames=a.frames, interval_ms=a.interval, wait_ms=a.wait, width=a.width, height=a.height,
-                  close=not a.keep_open)
+                  close=not a.keep_open, title=getattr(a, "title", None))
     report = {"command": command, "project": str(proj), "out": str(out), "capture_ok": r.get("ok"), "error": r.get("error"),
+              "window": r.get("window"), "sheet": r.get("sheet"), "motion_map": r.get("motion_map"),
               "shader_errors": r.get("shader_errors", []), "log": r.get("log", []), "we_started": r.get("we_started"),
-              "window_closed": r.get("closed")}
+              "window_closed": r.get("closed"), "window_size": [a.width, a.height]}
+    if size_note:
+        report["window_note"] = size_note
     code = EXIT_OK if r.get("ok") else EXIT_FAIL
     if r.get("frames"):
         m = oled.metrics(r["frames"])
-        g = oled.gate(m)
+        prof = P.profile(profile_of or proj, getattr(a, "profile", None))
+        g = oled.gate(m, profile=prof)
+        report["profile"] = prof
         if gate_skip:
             g["checks"] = [c for c in g["checks"] if c["id"] not in gate_skip]
             g["pass"] = all(c["pass"] for c in g["checks"])
             g["skipped"] = list(gate_skip)
-        report.update(frames=[f["png"] for f in r["frames"]], metrics=m, oled_gate=g)
+        report.update(frames=[f["png"] for f in r["frames"]], metrics=m, gate=g, oled_gate=g)
+        report["look"] = "open sheet.jpg (all frames) and motion.jpg (where pixels moved) before judging"
+        if m.get("motion_coverage", 0) >= 0.97 and not getattr(a, "still_camera", False) and command == "capture":
+            report["look"] += "; everything moved (camera shake or parallax?): add --still-camera to see the regions"
         if not getattr(a, "no_gate", False) and not g["pass"]:
             code = EXIT_FAIL
         # never replace a good preview with a blank or failing render
@@ -208,6 +294,11 @@ def _capture_report(a, inst, proj: Path, out: Path, command: str, gate_skip: tup
     report["evidence_tier"] = "render (real Wallpaper Engine frames in a pop-out window); long-run desktop behaviour not exercised"
     if out.is_dir():
         (out / "capture.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        if command in ("capture", "capture-still-camera") and report.get("metrics"):      # `review` reads the latest one
+            home = profile_of or proj
+            last = home / ".wpforge" / ("last-capture.json" if command == "capture" else "last-capture-still.json")
+            last.parent.mkdir(parents=True, exist_ok=True)
+            last.write_text(json.dumps({k: report.get(k) for k in ("out", "capture_ok", "profile", "metrics", "gate", "shader_errors", "sheet", "motion_map")}, indent=1), encoding="utf-8")
     return emit(report, code)
 
 
@@ -235,13 +326,15 @@ def cmd_sweep(a) -> int:
                 dst.write_text(new, encoding="utf-8", newline="\n")
             else:
                 shutil.copy2(f, dst)
-        if not changed:
-            return emit({"command": "sweep", "error": "no shader defines PERIOD; sweep needs periodic motion (see templates)"}, EXIT_FAIL)
         a.interval = max(200, int(a.period * 1000 / a.frames))
         a.preview = False
         out = Path(a.out) if a.out else proj / ".wpforge" / "captures" / ("sweep-" + _dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
+        if not changed:
+            # stock effects and particles have no PERIOD to compress: watch the scene in real time over the same span
+            print(json.dumps({"note": f"no shader defines PERIOD: {a.frames} frames over {a.period:.0f}s of real time"}), file=sys.stderr)
+            return _capture_report(a, inst, proj, out, "sweep")
         print(json.dumps({"note": f"period {a.period}s in {', '.join(changed)}"}), file=sys.stderr)
-        return _capture_report(a, inst, tmp, out, "sweep", gate_skip=("motion",))
+        return _capture_report(a, inst, tmp, out, "sweep", gate_skip=("motion",), profile_of=proj)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -250,8 +343,8 @@ def cmd_oled_check(a) -> int:
     rep = json.loads(Path(a.capture_json).read_text(encoding="utf-8"))
     if "metrics" not in rep:
         return emit({"command": "oled-check", "error": "capture.json has no metrics"}, EXIT_FAIL)
-    g = oled.gate(rep["metrics"])
-    return emit({"command": "oled-check", "metrics": rep["metrics"], "oled_gate": g}, EXIT_OK if g["pass"] else EXIT_FAIL)
+    g = oled.gate(rep["metrics"], profile=a.profile or rep.get("profile") or "oled")
+    return emit({"command": "oled-check", "metrics": rep["metrics"], "gate": g, "oled_gate": g}, EXIT_OK if g["pass"] else EXIT_FAIL)
 
 
 def cmd_apply(a) -> int:
@@ -302,7 +395,7 @@ def cmd_package(a) -> int:
     out = Path(a.out) if a.out else proj / ".wpforge" / "dist"
     out.mkdir(parents=True, exist_ok=True)
     z = out / f"{proj.name}-{ver}.zip"
-    files = P.runtime_files(proj)
+    files = P.runtime_files(proj, exclude=a.exclude)
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
         for f in files:  # fixed timestamps + sorted order = identical bytes on rebuild
             zi = zipfile.ZipInfo(f.relative_to(proj).as_posix(), date_time=(2020, 1, 1, 0, 0, 0))
@@ -311,7 +404,9 @@ def cmd_package(a) -> int:
             zf.writestr(zi, f.read_bytes())
     import hashlib
     sha = hashlib.sha256(z.read_bytes()).hexdigest()
-    return emit({"command": "package", "zip": str(z), "sha256": sha, "files": [f.relative_to(proj).as_posix() for f in files]})
+    return emit({"command": "package", "zip": str(z), "sha256": sha, "bytes": z.stat().st_size,
+                 "excluded": sorted(set(P.forge_config(proj).get("exclude", [])) | set(a.exclude or [])),
+                 "files": [f.relative_to(proj).as_posix() for f in files]})
 
 
 def _probe_video(path: Path) -> dict:
@@ -337,7 +432,9 @@ def cmd_tex(a) -> int:
         return emit({"command": "tex", "error": "give the output .tex path"}, EXIT_USAGE)
     out = Path(a.out)
     warnings = []
-    if a.action == "image":
+    if a.action == "image" and not a.raw:
+        data, meta = X.embedded_tex(src.read_bytes(), clamp=not a.repeat)   # PNG/JPEG stored as it is: any size, small file
+    elif a.action == "image":
         w, h, rgba = X.read_png(src)
         data, meta = X.image_tex(w, h, rgba)
         if meta["padded"]:
@@ -392,9 +489,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--height", type=int, help="canvas height")
     sp.add_argument("--into", help="existing or new folder to build in")
     sp.add_argument("--force", action="store_true", help="replace an existing scene with layers (backup kept in .wpforge)")
+    sp.add_argument("--image", help="start from a still picture (PNG/JPEG) instead of a template: it becomes the first layer")
+    sp.add_argument("--fit", choices=["cover", "contain", "none"], default="cover", help="with --image: how the picture fills the canvas")
+    sp.add_argument("--layer-name", help="with --image: name of the picture layer (default picture)")
+    sp.add_argument("--profile", choices=list(P.PROFILES), help="gate profile: oled (true black) or scene (a picture that lives); default oled, scene with --image")
     sp = add("validate", cmd_validate, "Structural validation (files, effects, bindings, shader lint, OLED scene settings)")
     sp.add_argument("project", help="project folder or name under myprojects")
     sp.add_argument("--no-oled", action="store_true", help="skip OLED scene rules")
+    sp.add_argument("--profile", choices=list(P.PROFILES), help="override the project's gate profile")
     sp = add("lint", cmd_lint, "Lint one fragment shader against WE's dialect")
     sp.add_argument("frag", help=".frag file")
     sp = add("capture", cmd_capture, "Render in a WE pop-out window, grab PNG frames, run the OLED gate (desktop untouched)")
@@ -402,24 +504,30 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--frames", type=int, default=4, help="frames to grab (default 4)")
     sp.add_argument("--interval", type=int, default=2000, help="ms between frames (default 2000)")
     sp.add_argument("--wait", type=int, default=6000, help="ms to wait for load (default 6000)")
-    sp.add_argument("--width", type=int, default=1920, help="window width (default 1920)")
-    sp.add_argument("--height", type=int, default=1080, help="window height (default 1080)")
+    sp.add_argument("--width", type=int, help="window width (default: the canvas's shape inside 1920x1080)")
+    sp.add_argument("--height", type=int, help="window height")
     sp.add_argument("--out", help="output folder (default <project>/.wpforge/captures/<ts>)")
     sp.add_argument("--preview", action="store_true", help="write preview.jpg and set it in project.json")
     sp.add_argument("--no-gate", action="store_true", help="report OLED metrics without failing on them")
     sp.add_argument("--keep-open", action="store_true", help="leave the pop-out window open")
+    sp.add_argument("--title", help="pop-out window title (default: unique per run, so parallel captures never mix)")
+    sp.add_argument("--profile", choices=list(P.PROFILES), help="override the project's gate profile")
+    sp.add_argument("--still-camera", action="store_true", help="render a copy with camera shake and parallax off, so motion.jpg shows which regions move")
     sp = add("sweep", cmd_sweep, "Gate the whole animation cycle: temp copy with a shortened PERIOD, frames across one cycle")
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("--period", type=float, default=40.0, help="compressed cycle length in seconds (default 40)")
     sp.add_argument("--frames", type=int, default=16, help="frames across the cycle (default 16)")
     sp.add_argument("--wait", type=int, default=6000, help="ms to wait for load (default 6000)")
-    sp.add_argument("--width", type=int, default=1920, help="window width (default 1920)")
-    sp.add_argument("--height", type=int, default=1080, help="window height (default 1080)")
+    sp.add_argument("--width", type=int, help="window width (default: the canvas's shape inside 1920x1080)")
+    sp.add_argument("--height", type=int, help="window height")
     sp.add_argument("--out", help="output folder (default <project>/.wpforge/captures/sweep-<ts>)")
     sp.add_argument("--no-gate", action="store_true", help="report without failing")
     sp.add_argument("--keep-open", action="store_true", help="leave the pop-out window open")
-    sp = add("oled-check", cmd_oled_check, "Re-run the OLED gate on a saved capture.json")
+    sp.add_argument("--title", help="pop-out window title (default: unique per run)")
+    sp.add_argument("--profile", choices=list(P.PROFILES), help="override the project's gate profile")
+    sp = add("oled-check", cmd_oled_check, "Re-run the gate on a saved capture.json")
     sp.add_argument("capture_json", help="path to capture.json")
+    sp.add_argument("--profile", choices=list(P.PROFILES), help="gate profile (default: the one the capture used)")
     sp = add("apply", cmd_apply, "Set the project as the desktop wallpaper (explicit; changes the user's wallpaper)")
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("--monitor", type=int, default=0, help="monitor index (default 0)")
@@ -432,9 +540,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("src", help="input PNG, mp4 or .tex")
     sp.add_argument("out", nargs="?", help="output .tex (image, video)")
     sp.add_argument("--size", help="video size WxH when ffprobe is not installed")
+    sp.add_argument("--raw", action="store_true", help="image: store uncompressed RGBA (PNG only) instead of embedding the file")
+    sp.add_argument("--repeat", action="store_true", help="image: tile the texture instead of clamping at its edges (noise, patterns)")
     sp = add("package", cmd_package, "Zip runtime files only (no docs, state, cache, backups); reproducible bytes")
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("--out", help="output folder (default <project>/.wpforge/dist)")
+    sp.add_argument("--exclude", action="append", metavar="GLOB", help="leave files out (e.g. art/*, *.psd); repeatable; wpforge.json \"exclude\" does the same for good")
+    cli_scene.register(add, emit, _project)
     return p
 
 

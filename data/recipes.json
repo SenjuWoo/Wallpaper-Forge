@@ -1,0 +1,859 @@
+{
+ "schema": 1,
+ "how_to_read": "A living wallpaper is a still picture with several small, separate motions, each limited to one region by a mask, plus particles for air and one or two light effects. The values here are starting points, deliberately small: tune them by looking at the capture sheet, not by the numbers. If a motion is the first thing you notice, halve it; if `wpforge review` says a region did not move, raise it by a third. `measured` holds raw ranges seen in a handful of Workshop scenes: reference only, many authors leave editor defaults.",
+ "measured_from": "8 Workshop scenes (Wallpaper Engine 2.8.52): every use of a stock effect, numeric values only",
+ "effects": [
+  {
+   "id": "hair-sway",
+   "for": "hair, fur, tails, ribbons, tassels",
+   "effect": "waterwaves",
+   "values": {
+    "strength": 0.05,
+    "scale": 80,
+    "speed": 2.5,
+    "exponent": 1.0
+   },
+   "mask": "required",
+   "mask_advice": "Cover the loose hair only, never the face or the scalp line. Add a gradient with op mul from the roots (0) to the tips (1) so the tips move most. One mask per lock direction beats one mask for all hair; give each its own `direction`.",
+   "tune": "strength 0.02-0.08; scale 60-260 (larger = broader waves); speed 1.5-5. `direction` in radians turns the wave.",
+   "why": "The official guide names Water Waves for hair and clothes; measured median strength is 0.05, half the default."
+  },
+  {
+   "id": "cloth-sway",
+   "for": "skirts, capes, sleeves, flags, curtains, banners",
+   "effect": "waterwaves",
+   "values": {
+    "strength": 0.04,
+    "scale": 130,
+    "speed": 2.0,
+    "exponent": 1.0
+   },
+   "mask": "required",
+   "mask_advice": "Cover the free-hanging part; fade to 0 where the cloth is attached (shoulder, waist, pole) with a gradient mul.",
+   "tune": "strength 0.02-0.06; slower than hair.",
+   "why": "Cloth is heavier than hair: larger scale, lower speed."
+  },
+  {
+   "id": "breathing",
+   "for": "chest and shoulders of a character, sleeping animals, anything that should rise and fall",
+   "effect": "shake",
+   "values": {
+    "strength": 0.12,
+    "speed": 0.8
+   },
+   "mask": "required",
+   "mask_advice": "Soft ellipse over the chest and shoulders, feather 0.05 or more; keep the head out or it bobs. Shake pushes pixels along a flow map: `add-effect ... breathing --mask masks/<name>` builds it from the mask (upward; `--flow <degrees>` for another direction).",
+   "tune": "strength 0.08-0.2 (the shader squares it); speed 0.6-1.2 (a calm breath is about 0.8).",
+   "why": "Shake moves the region back and forth along the flow direction with a sine; with only an opacity mask it moves nothing (its mask slot is a phase offset). Verified by render.",
+   "flow": 90
+  },
+  {
+   "id": "foliage-sway",
+   "for": "trees, leaves, grass, flowers, vines, hanging lamps, anything rooted at one end",
+   "effect": "foliagesway",
+   "values": {
+    "strength": 0.3,
+    "speeduv": 2.4,
+    "scale": 0.05,
+    "phase": 0.75,
+    "power": 1.0
+   },
+   "mask": "required",
+   "mask_advice": "Cover the leaves, not the trunk. Use value 1 for near plants and 0.5 for distant ones (the guide says 255 near, 128 far).",
+   "tune": "strength 0.12-0.45; speeduv 0.7-5.",
+   "why": "Measured median strength 0.33, speed 2.45."
+  },
+  {
+   "id": "water-ripple",
+   "for": "lakes, sea, puddles, pools, wet floors, reflections",
+   "effect": "waterripple",
+   "values": {
+    "ripplestrength": 0.1,
+    "animationspeed": 0.15,
+    "scale": 0.8
+   },
+   "mask": "required",
+   "mask_advice": "Cover the water surface. Lower the value toward the far shore and the horizon (0.2-0.4) so distant water ripples less.",
+   "tune": "ripplestrength 0.08-0.12; animationspeed 0.09-0.17; scale 0.7-1.2.",
+   "why": "All four measured uses sit in this narrow band: water that moves more reads as a filter."
+  },
+  {
+   "id": "drift",
+   "for": "clouds, smoke, steam, mist, rivers, waterfalls, lava, flowing hair or cloth that streams one way",
+   "effect": "waterflow",
+   "values": {
+    "strength": 0.6,
+    "speed": 0.12,
+    "feather": 0.45
+   },
+   "mask": "flow",
+   "mask_advice": "Needs a flow map: `add-effect ... drift --mask masks/<name> --flow <degrees>` builds it from an ordinary mask (0 = right, 90 = up, default 180 = leftward), or make one with `wpforge mask ... --flow <degrees>` and pass `--texture flowmask=masks/<name>`. Leave a margin inside the shape's edge so the picture does not tear at the border.",
+   "tune": "speed 0.09-0.17 (clouds want the low end); strength 0.1-2.",
+   "why": "The guide names Water Flow for clouds; measured speeds are all under 0.2.",
+   "flow": 180
+  },
+  {
+   "id": "eye-life",
+   "for": "eyes of a character (small, slow iris movement)",
+   "effect": "iris",
+   "values": {
+    "scale": "0.15 0.15",
+    "speed": 1.2,
+    "noiseamount": 0.3,
+    "rough": 0.8
+   },
+   "mask": "required",
+   "mask_advice": "Cover each iris and pupil only, not the whole eye; a tight ellipse per eye with feather 0.005.",
+   "tune": "scale 0.1-0.24; speed 0.9-1.9.",
+   "why": "Iris Movement is the stock effect for eyes; without a tight mask the eyelids move too."
+  },
+  {
+   "id": "glow-pulse",
+   "for": "lamps, lanterns, screens, neon, magic, candles, glowing eyes, embers in the picture",
+   "effect": "pulse",
+   "values": {
+    "amount": 1.0,
+    "speed": 1.2,
+    "noiseamount": 0.4,
+    "noisespeed": 0.35,
+    "power": 0.9
+   },
+   "mask": "required",
+   "mask_advice": "Cover the light source and its halo with a soft ellipse (feather 0.04+).",
+   "tune": "amount 0.3-1.7; speed 0.6-1.6; noiseamount 0-0.5 makes it flicker instead of beat.",
+   "why": "A light that breathes slightly is what makes a lit scene feel on; measured median amount 1.0."
+  },
+  {
+   "id": "light-rays",
+   "for": "sun through windows or trees, a bright sky, spotlights (expensive: one per scene)",
+   "effect": "godrays",
+   "values": {
+    "raylength": 0.6,
+    "rayintensity": 0.75,
+    "raythreshold": 0.7,
+    "noiseamount": 0.7,
+    "noisespeed": 0.08
+   },
+   "mask": "optional",
+   "mask_advice": "Mask the bright region the rays should come from; `center` (0..1 x y) is where they radiate from.",
+   "tune": "raythreshold 0.45-0.94 picks how bright a pixel must be to cast a ray.",
+   "why": "Used on the main picture in the measured scenes; it is a multi-pass effect, so keep it to one layer."
+  },
+  {
+   "id": "sparkle",
+   "for": "jewellery, snow, water highlights, sequins, stars in the picture",
+   "effect": "glitter",
+   "values": {
+    "density": 0.12,
+    "alpha": 0.45,
+    "scale": 0.7,
+    "speed": 0.6
+   },
+   "mask": "required",
+   "mask_advice": "Cover only the surfaces that should catch the light.",
+   "tune": "density 0.05-0.3 (the editor default 0.5 is a white snowstorm); alpha 0.3-1; scale 0.5-1.5.",
+   "why": "Small, local and bright: a detail effect. At the editor defaults it covers the whole mask in speckle."
+  },
+  {
+   "id": "focus-blur",
+   "for": "depth of field: soften the far background or the near foreground (expensive)",
+   "effect": "blur",
+   "values": {
+    "scale": "0.07 0.07"
+   },
+   "mask": "required",
+   "mask_advice": "Cover what should be out of focus; feather wide (0.08+) so focus falls off gradually.",
+   "tune": "scale 0.05-0.5.",
+   "why": "A slight blur behind the subject separates the layers without cutting the picture apart."
+  },
+  {
+   "id": "film-grain",
+   "for": "the whole picture, last effect on the top-most full-screen layer: ties layers and particles together",
+   "effect": "filmgrain",
+   "values": {
+    "strength": 0.2,
+    "scale": 7.0
+   },
+   "mask": "none",
+   "mask_advice": "No mask.",
+   "tune": "strength 0.1-0.46.",
+   "why": "Grain moves every pixel a little, hides banding and makes pasted elements sit in one picture."
+  },
+  {
+   "id": "depth-parallax",
+   "for": "fake 3D from a depth map: the picture shifts with the mouse (expensive)",
+   "effect": "depthparallax",
+   "values": {},
+   "mask": "none",
+   "mask_advice": "Needs a depth map texture (white = near): make a PNG, `wpforge tex image depth.png <project>/materials/depth.tex`, then `--texture depth=depth`.",
+   "tune": "`scale` small (start with the default and halve it): too much tears edges.",
+   "why": "The stock route to depth without cutting layers; quality depends entirely on the depth map."
+  }
+ ],
+ "particles": [
+  {
+   "id": "dust",
+   "for": "floating dust motes in light: interiors, forests, any warm lit air",
+   "preset": "dust_motes_0",
+   "overrides": {
+    "rate": 0.6,
+    "speed": 0.3,
+    "alpha": 0.5
+   },
+   "scale": 2.0,
+   "why": "The cheapest way to make air visible; keep it slow."
+  },
+  {
+   "id": "fog-low",
+   "for": "ground fog, mist over water, haze between layers",
+   "preset": "fog1",
+   "overrides": {
+    "alpha": 0.3,
+    "rate": 0.5,
+    "speed": 0.2
+   },
+   "scale": 1.5,
+   "why": "The most used preset in the measured scenes (17 uses), always faint: alpha 0.03-0.95, median 0.47; speed median 0.19."
+  },
+  {
+   "id": "embers",
+   "for": "sparks rising from fire, forges, battlefields, lava",
+   "preset": "ember",
+   "overrides": {
+    "rate": 0.4,
+    "speed": 0.4
+   },
+   "scale": 1.5,
+   "why": "Place at the fire's base; they rise on their own."
+  },
+  {
+   "id": "ember-streaks",
+   "for": "fast glowing streaks: wind-blown sparks, energy",
+   "preset": "ember_beams",
+   "overrides": {
+    "rate": 0.4,
+    "speed": 0.3,
+    "count": 1.0
+   },
+   "scale": 3.0,
+   "why": "Measured overrides: rate 0.41, speed 0.26."
+  },
+  {
+   "id": "fireflies",
+   "for": "night gardens, forests, lakes",
+   "preset": "fireflies",
+   "overrides": {},
+   "scale": 2.0,
+   "why": "Reacts to the cursor."
+  },
+  {
+   "id": "light-shafts",
+   "for": "soft moving beams from above: windows, canopy, underwater",
+   "preset": "light_shafts_0",
+   "overrides": {
+    "alpha": 0.4
+   },
+   "scale": 1.5,
+   "why": "Second most used preset (16 uses), stacked at different positions and scales."
+  },
+  {
+   "id": "snow",
+   "for": "snowfall",
+   "preset": "snowflat",
+   "overrides": {
+    "rate": 0.6,
+    "speed": 0.6
+   },
+   "scale": 1.0,
+   "why": "Use `snowperspective` when flakes should come toward the viewer."
+  },
+  {
+   "id": "rain",
+   "for": "rainfall",
+   "preset": "raindownpour",
+   "overrides": {
+    "rate": 0.6
+   },
+   "scale": 1.0,
+   "why": "`rain_screen` adds drops running down the glass."
+  },
+  {
+   "id": "leaves",
+   "for": "falling leaves or petals",
+   "preset": "leaves1",
+   "overrides": {
+    "rate": 0.4,
+    "speed": 0.6
+   },
+   "scale": 1.0,
+   "why": "Few and slow reads as calm; many reads as a storm."
+  },
+  {
+   "id": "stars",
+   "for": "twinkling night sky",
+   "preset": "starfield",
+   "overrides": {},
+   "scale": 1.0,
+   "why": "Put it behind the foreground layers."
+  },
+  {
+   "id": "magic-sparkle",
+   "for": "magic, treasure, fairy dust around an object",
+   "preset": "magic_sparkle",
+   "overrides": {
+    "rate": 0.5
+   },
+   "scale": 1.0,
+   "why": "Local: place it on the object."
+  },
+  {
+   "id": "smoke",
+   "for": "chimneys, cigarettes, incense, wreckage",
+   "preset": "smoke1",
+   "overrides": {
+    "alpha": 0.5,
+    "speed": 0.5
+   },
+   "scale": 1.0,
+   "why": "Place at the source; it rises."
+  }
+ ],
+ "looks": [
+  {
+   "id": "bloom",
+   "for": "bright parts glow softly (not for OLED true-black scenes)",
+   "command": "wpforge scene-set <project> bloom=true bloomstrength=1.0 bloomthreshold=0.65",
+   "why": "Measured scenes that use bloom keep the threshold near 0.56-0.65; strength 0.4 to 6. The official guide: HDR is notably heavier; paint a static glow into the picture instead."
+  },
+  {
+   "id": "mouse-parallax",
+   "for": "layers shift with the mouse; needs at least two layers at different depths",
+   "command": "wpforge scene-set <project> cameraparallax=true cameraparallaxamount=0.5 cameraparallaxmouseinfluence=0.5  (and give layers --parallax, e.g. background 0.3, character 0.6, particles 1.0)",
+   "why": "Scale the background up a little (cover fit plus 5%) so its edge never shows."
+  },
+  {
+   "id": "camera-drift",
+   "for": "a slow handheld sway of the whole scene",
+   "command": "wpforge scene-set <project> camerashake=true camerashakeamplitude=0.2 camerashakespeed=1.0 camerashakeroughness=0.5",
+   "why": "Moves every pixel, which also protects OLED panels; keep the amplitude low."
+  }
+ ],
+ "measured": {
+  "waterwaves": {
+   "uses": 15,
+   "masked_share": 0.8,
+   "values": {
+    "direction": {
+     "n": 15,
+     "min": -3.142,
+     "median": 0.0,
+     "max": 2.006
+    },
+    "exponent": {
+     "n": 15,
+     "min": 0.76,
+     "median": 1.0,
+     "max": 1.39
+    },
+    "scale": {
+     "n": 15,
+     "min": 8.0,
+     "median": 83.67,
+     "max": 262.1
+    },
+    "speed": {
+     "n": 15,
+     "min": 1.02,
+     "median": 2.75,
+     "max": 40.0
+    },
+    "strength": {
+     "n": 15,
+     "min": 0.02,
+     "median": 0.05,
+     "max": 0.6
+    }
+   }
+  },
+  "foliagesway": {
+   "uses": 8,
+   "masked_share": 0.75,
+   "values": {
+    "phase": {
+     "n": 8,
+     "min": 0.5,
+     "median": 0.76,
+     "max": 2.0
+    },
+    "power": {
+     "n": 8,
+     "min": 0.53,
+     "median": 1.0,
+     "max": 2.0
+    },
+    "ratio": {
+     "n": 8,
+     "min": 0.3,
+     "median": 0.3,
+     "max": 6.22
+    },
+    "scale": {
+     "n": 8,
+     "min": 0.0,
+     "median": 0.05,
+     "max": 0.15
+    },
+    "scrolldirection": {
+     "n": 8,
+     "min": -1.344,
+     "median": 1.19,
+     "max": 2.077
+    },
+    "speeduv": {
+     "n": 8,
+     "min": 0.73,
+     "median": 2.45,
+     "max": 5.0
+    },
+    "strength": {
+     "n": 8,
+     "min": 0.12,
+     "median": 0.33,
+     "max": 0.45
+    }
+   }
+  },
+  "pulse": {
+   "uses": 7,
+   "masked_share": 0.43,
+   "values": {
+    "amount": {
+     "n": 7,
+     "min": 0.3,
+     "median": 1.0,
+     "max": 1.67
+    },
+    "bounds": {
+     "n": 7,
+     "min": 0.0,
+     "median": 0.0,
+     "max": 0.0
+    },
+    "noiseamount": {
+     "n": 7,
+     "min": 0.0,
+     "median": 0.38,
+     "max": 0.47
+    },
+    "noisespeed": {
+     "n": 7,
+     "min": 0.35,
+     "median": 0.35,
+     "max": 1.0
+    },
+    "phase": {
+     "n": 7,
+     "min": 0.0,
+     "median": 0.0,
+     "max": 3.46
+    },
+    "power": {
+     "n": 7,
+     "min": 0.37,
+     "median": 0.89,
+     "max": 1.0
+    },
+    "speed": {
+     "n": 7,
+     "min": 0.66,
+     "median": 1.37,
+     "max": 1.6
+    },
+    "tinthigh": {
+     "n": 7,
+     "min": 0.812,
+     "median": 0.824,
+     "max": 1.0
+    },
+    "tintlow": {
+     "n": 7,
+     "min": 0.114,
+     "median": 0.682,
+     "max": 1.0
+    }
+   }
+  },
+  "opacity": {
+   "uses": 7,
+   "masked_share": 0.14,
+   "values": {
+    "alpha": {
+     "n": 7,
+     "min": 0.01,
+     "median": 1.0,
+     "max": 1.0
+    }
+   }
+  },
+  "shake": {
+   "uses": 7,
+   "masked_share": 1.0,
+   "values": {
+    "bounds": {
+     "n": 7,
+     "min": 0.0,
+     "median": 0.0,
+     "max": 0.0
+    },
+    "friction": {
+     "n": 7,
+     "min": 0.39,
+     "median": 1.0,
+     "max": 2.06
+    },
+    "speed": {
+     "n": 7,
+     "min": 0.0,
+     "median": 0.84,
+     "max": 3.62
+    },
+    "strength": {
+     "n": 7,
+     "min": 0.053,
+     "median": 0.1,
+     "max": 0.111
+    }
+   }
+  },
+  "waterripple": {
+   "uses": 4,
+   "masked_share": 1.0,
+   "values": {
+    "animationspeed": {
+     "n": 4,
+     "min": 0.09,
+     "median": 0.15,
+     "max": 0.17
+    },
+    "ratio": {
+     "n": 4,
+     "min": 0.8,
+     "median": 1.39,
+     "max": 1.9
+    },
+    "ripplestrength": {
+     "n": 4,
+     "min": 0.08,
+     "median": 0.1,
+     "max": 0.12
+    },
+    "scale": {
+     "n": 4,
+     "min": 0.68,
+     "median": 0.815,
+     "max": 1.14
+    },
+    "scrolldirection": {
+     "n": 4,
+     "min": -0.137,
+     "median": 0.0,
+     "max": 0.0
+    },
+    "scrollspeed": {
+     "n": 4,
+     "min": 0.0,
+     "median": 0.0,
+     "max": 0.23
+    }
+   }
+  },
+  "waterflow": {
+   "uses": 4,
+   "masked_share": 1.0,
+   "values": {
+    "feather": {
+     "n": 4,
+     "min": 0.335,
+     "median": 0.454,
+     "max": 0.5
+    },
+    "phasescale": {
+     "n": 4,
+     "min": 0.01,
+     "median": 1.785,
+     "max": 7.59
+    },
+    "speed": {
+     "n": 4,
+     "min": 0.09,
+     "median": 0.125,
+     "max": 0.17
+    },
+    "strength": {
+     "n": 4,
+     "min": 0.11,
+     "median": 0.63,
+     "max": 2.0
+    }
+   }
+  },
+  "scroll": {
+   "uses": 3,
+   "masked_share": 0.0,
+   "values": {
+    "repeat": {
+     "n": 3,
+     "min": 1.0,
+     "median": 1.0,
+     "max": 1.0
+    },
+    "speedx": {
+     "n": 3,
+     "min": 0.0,
+     "median": 0.0,
+     "max": 0.5
+    },
+    "speedy": {
+     "n": 3,
+     "min": 0.16,
+     "median": 0.16,
+     "max": 0.5
+    }
+   }
+  },
+  "godrays": {
+   "uses": 2,
+   "masked_share": 0.0,
+   "values": {
+    "noiseamount": {
+     "n": 2,
+     "min": 0.4,
+     "median": 0.7,
+     "max": 1.0
+    },
+    "noisescale": {
+     "n": 2,
+     "min": 3.0,
+     "median": 6.5,
+     "max": 10.0
+    },
+    "noisesmoothness": {
+     "n": 2,
+     "min": 0.2,
+     "median": 0.215,
+     "max": 0.23
+    },
+    "noisespeed": {
+     "n": 2,
+     "min": 0.02,
+     "median": 0.085,
+     "max": 0.15
+    },
+    "raythreshold": {
+     "n": 2,
+     "min": 0.45,
+     "median": 0.695,
+     "max": 0.94
+    },
+    "center": {
+     "n": 2,
+     "min": 0.492,
+     "median": 0.496,
+     "max": 0.5
+    },
+    "color": {
+     "n": 2,
+     "min": 0.376,
+     "median": 0.688,
+     "max": 1.0
+    },
+    "raylength": {
+     "n": 2,
+     "min": 0.16,
+     "median": 0.58,
+     "max": 1.0
+    },
+    "blurscale": {
+     "n": 4,
+     "min": 2.0,
+     "median": 2.0,
+     "max": 2.0
+    }
+   }
+  },
+  "clouds": {
+   "uses": 2,
+   "masked_share": 1.0,
+   "values": {
+    "alpha": {
+     "n": 2,
+     "min": 1.0,
+     "median": 1.0,
+     "max": 1.0
+    },
+    "colorend": {
+     "n": 2,
+     "min": 1.0,
+     "median": 1.0,
+     "max": 1.0
+    },
+    "colorstart": {
+     "n": 2,
+     "min": 1.0,
+     "median": 1.0,
+     "max": 1.0
+    },
+    "feather": {
+     "n": 2,
+     "min": 0.3,
+     "median": 0.4,
+     "max": 0.5
+    },
+    "scale": {
+     "n": 2,
+     "min": 1.3,
+     "median": 1.45,
+     "max": 1.6
+    },
+    "smoothness": {
+     "n": 2,
+     "min": 0.0,
+     "median": 0.0,
+     "max": 0.0
+    },
+    "speed": {
+     "n": 2,
+     "min": 0.01,
+     "median": 0.015,
+     "max": 0.02
+    },
+    "threshold": {
+     "n": 2,
+     "min": 0.0,
+     "median": 0.0,
+     "max": 0.0
+    }
+   }
+  },
+  "iris": {
+   "uses": 2,
+   "masked_share": 1.0,
+   "values": {
+    "noiseamount": {
+     "n": 2,
+     "min": 0.18,
+     "median": 0.34,
+     "max": 0.5
+    },
+    "phase": {
+     "n": 2,
+     "min": 0.0,
+     "median": 0.0,
+     "max": 0.0
+    },
+    "rough": {
+     "n": 2,
+     "min": 0.61,
+     "median": 0.805,
+     "max": 1.0
+    },
+    "scale": {
+     "n": 2,
+     "min": 0.1,
+     "median": 0.17,
+     "max": 0.24
+    },
+    "speed": {
+     "n": 2,
+     "min": 0.91,
+     "median": 1.385,
+     "max": 1.86
+    }
+   }
+  }
+ },
+ "particle_overrides_measured": {
+  "note": "multipliers applied to stock presets in the measured scenes (min, median, max)",
+  "rate": [
+   0.02,
+   0.63,
+   3.44
+  ],
+  "speed": [
+   0.02,
+   0.19,
+   0.91
+  ],
+  "count": [
+   0.07,
+   0.25,
+   1.44
+  ],
+  "size": [
+   0.17,
+   0.5,
+   7.0
+  ],
+  "alpha": [
+   0.03,
+   0.47,
+   0.95
+  ],
+  "lifetime": [
+   0.26,
+   2.0,
+   2.0
+  ]
+ },
+ "interactions": [
+  {
+   "id": "cursor-light",
+   "for": "a soft light that follows the mouse over any picture (no extra art needed)",
+   "commands": [
+    "wpforge add-light <project> --name cursor_light --size 700 --color \"1 0.9 0.7\" --alpha 0.35",
+    "wpforge add-script <project> cursor_light origin cursor-follow --set smooth=3"
+   ],
+   "why": "The cheapest interaction that works on a single picture: the scene answers the mouse without anything in it having to move."
+  },
+  {
+   "id": "lean",
+   "for": "the whole picture shifts a little against the mouse, like looking through a window",
+   "commands": [
+    "wpforge set-layer <project> picture --scale-by 1.04",
+    "wpforge add-script <project> picture origin cursor-lean --set amount=-14"
+   ],
+   "why": "Needs the overscan first, or the canvas edge shows when the picture moves."
+  },
+  {
+   "id": "poke",
+   "for": "something in the picture reacts to a click or the cursor: a crab hops, a lantern swings, a cat flinches",
+   "commands": [
+    "wpforge cut <project> <name> --shapes @<name>.json --fill   (lifts the object onto its own layer and patches the hole)",
+    "wpforge add-script <project> <name> scale click-pop --set punch=0.25",
+    "wpforge add-script <project> <name> origin bob --set distance=4 --set seconds=3"
+   ],
+   "why": "Objects on their own layer are what interaction and games are made of. --fill patches plain backgrounds (sand, sky, wall); for busy ones paint the hole in an image tool and add-image the fixed picture."
+  },
+  {
+   "id": "hud-clock",
+   "for": "a clock or date in a quiet corner",
+   "commands": [
+    "wpforge add-text <project> \"12:34\" --x <px> --y <px> --size 40 --alpha 0.8 --name clock",
+    "wpforge add-script <project> clock text clock",
+    "wpforge add-property <project> show_clock --label \"Clock\" --bind clock.visible"
+   ],
+   "why": "Always give a HUD a checkbox, and keep it dim on OLED."
+  },
+  {
+   "id": "score-game",
+   "for": "a catch-the-thing game on top of the scene",
+   "commands": [
+    "wpforge cut <project> target --shapes @target.json --fill   (or add-image a sprite)",
+    "wpforge add-script <project> target origin click-target --set wander=120",
+    "wpforge add-text <project> \"Score: 0\" --x 200 --y 80 --size 36 --name score",
+    "wpforge add-script <project> score text counter --set remember=true"
+   ],
+   "why": "click-target raises shared.score; counter shows it and can remember it."
+  }
+ ]
+}

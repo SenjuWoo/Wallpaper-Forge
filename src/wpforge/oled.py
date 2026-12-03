@@ -35,8 +35,17 @@ def metrics(frames: list[dict]) -> dict:
             vals = [s[key][i] for s in stats]
             if min(vals) > lit and (max(vals) - min(vals)) < still:
                 static_bright += 1
+    # how much of the picture is alive: cells in which more than 2% of the pixels changed between two neighbouring frames
+    ch = [s["changed"] for s in stats[1:] if "changed" in s]
+    coverage = (sum(1 for i in range(len(ch[0])) if max(c[i] for c in ch) > 0.02) / len(ch[0])) if ch else None
+    share = [s["changed_share"] for s in stats[1:] if "changed_share" in s]
     return {
         "frames": n,
+        "motion_coverage": round(coverage, 4) if coverage is not None else None,
+        "changed_share": round(sum(share) / len(share), 4) if share else None,
+        # per cell (64 x 36, rows top to bottom): the largest share of pixels that changed between two neighbouring frames
+        "changed_grid": [round(max(c[i] for c in ch), 3) for i in range(len(ch[0]))] if ch else None,
+        "grid_size": [64, 36] if ch and len(ch[0]) == 64 * 36 else None,
         "frame_size": [stats[0].get("w"), stats[0].get("h")] if n else None,
         "burn_in_grid": key,
         "true_black_ratio": round(min(zero), 4) if n else 0,
@@ -51,8 +60,30 @@ def metrics(frames: list[dict]) -> dict:
     }
 
 
-def gate(m: dict, rules: dict | None = None) -> dict:
+def scene_gate(m: dict, rules: dict | None = None) -> dict:
+    """Gate for lit image scenes: it rendered, and enough of it moves. Thresholds and the measured reference range of
+    strong Workshop scenes are in data/oled-rules.json (`scene`)."""
+    t = (rules or load_rules())["scene"]
+    cov, share = m.get("motion_coverage"), m.get("changed_share")
+    checks = [("not_blank", not m["blank"], "frames are not all black (the scene rendered)")]
+    if m["frames"] < 2 or cov is None:
+        checks.append(("frames", False, "needs >= 2 frames to measure motion"))
+    else:
+        checks.append(("alive", cov >= t["min_motion_coverage"] and share >= t["min_changed_share"],
+                       f"motion coverage >= {t['min_motion_coverage']} of the picture and >= {t['min_changed_share']} of the pixels change between frames"))
+    ref = t["reference"]
+    notes = []
+    if cov is not None and cov < ref["motion_coverage"][0]:
+        notes.append(f"motion coverage {cov} is below the measured range of strong Workshop scenes "
+                     f"({ref['motion_coverage'][0]}-{ref['motion_coverage'][1]}): look at motion.jpg and bring more regions to life")
+    return {"pass": all(c[1] for c in checks), "profile": "scene", "checks": [{"id": c[0], "pass": c[1], "rule": c[2]} for c in checks],
+            "notes": notes}
+
+
+def gate(m: dict, rules: dict | None = None, profile: str = "oled") -> dict:
     r = rules or load_rules()
+    if profile == "scene":
+        return scene_gate(m, r)
     t = r["thresholds"]
     checks = [
         ("not_blank", not m["blank"], "frames are not all black (the scene rendered)"),
@@ -64,4 +95,4 @@ def gate(m: dict, rules: dict | None = None) -> dict:
     ]
     if m["frames"] < 2:
         checks.append(("frames", False, "needs >= 2 frames for motion and burn-in checks"))
-    return {"pass": all(c[1] for c in checks), "checks": [{"id": c[0], "pass": c[1], "rule": c[2]} for c in checks]}
+    return {"pass": all(c[1] for c in checks), "profile": "oled", "checks": [{"id": c[0], "pass": c[1], "rule": c[2]} for c in checks]}
