@@ -140,10 +140,12 @@ def register(add, emit, project_of) -> None:
             effect, values, combos = used["effect"], dict(used.get("values", {})), dict(used.get("combos", {}))
         values.update(_kv(a.set))
         combos.update(_kv(a.combo))
-        if used and used.get("mask") == "required" and not a.mask and not a.texture:
-            return emit({"command": "add-effect", "error": f"recipe '{used['id']}' needs a mask: {used['mask_advice']}",
-                         "next": f"wpforge mask \"{proj}\" <name> --layer {a.layer} --shapes '[...]'"}, EXIT_USAGE)
         textures, mask, notes = _kv(a.texture), a.mask, []
+        if used and used.get("mask") == "required" and not a.mask and not a.texture:
+            # asked for, so written; but say what it does to the picture and how to limit it
+            notes.append(f"recipe '{used['id']}' is meant for one region and now runs over the whole layer: {used['mask_advice']} "
+                         f"Limit it: wpforge mask \"{proj}\" <name> --layer {a.layer} --shapes '[...]', remove this effect, "
+                         "add it again with --mask masks/<name>")
         try:
             slots = A.effect_info(assets, effect).get("textures", [])
         except (ValueError, KeyError, OSError):
@@ -355,7 +357,8 @@ def register(add, emit, project_of) -> None:
         out = Path(a.out) if a.out else home / f"grid-{src.stem}.jpg"
         r = imaging.grid(src, out, step=a.step)
         return emit({"command": "grid", **r, "how": "x runs 0..1 left to right, y 0..1 top to bottom; read region corners off the "
-                                                    "labelled lines and use them in `wpforge mask --shapes`"})
+                                                    "labelled lines and use them in `wpforge mask --shapes`",
+                     "next": "open the picture, list what could move, then: wpforge recipes ; wpforge mask <project> <name> --shapes @<name>.json"})
 
     # ------------------------------------------------------------ study / review
     def cmd_unpack(a) -> int:

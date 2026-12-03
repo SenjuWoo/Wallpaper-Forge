@@ -239,8 +239,16 @@ def review(project: Path, assets: Path | None = None) -> dict:
           + ", ".join(f"{u['effect']} on {u['layer']}" for u in unmasked))
     check("air", len(particles) >= 1, "particles (dust, fog, embers, snow, rays) put air between the viewer and the picture",
           f"wpforge recipes  (particles), then wpforge add-particles {q} <recipe> --x <px> --y <px>", "showpiece")
+    for o in objs:                       # an additive glow layer (add-light) is a light too
+        try:
+            model = _load(project / str(o.get("image", ""))) or {}
+            mat = _load(project / str(model.get("material", ""))) or {}
+            if o.get("image") and (mat.get("passes") or [{}])[0].get("blending") == "additive":
+                light.append({"layer": o.get("name"), "effect": "additive layer"})
+        except (OSError, TypeError, AttributeError, IndexError):
+            pass
     check("light", bool(light) or bool(gen.get("bloom")), "a light that breathes (pulse, rays, glitter) or bloom makes a lit scene feel on",
-          f"wpforge add-effect {q} <layer> glow-pulse --mask masks/<lamp>   (or light-rays, sparkle)", "showpiece")
+          f"wpforge add-effect {q} <layer> glow-pulse --mask masks/<lamp>   (or light-rays, sparkle, or wpforge add-light)", "showpiece")
     check("depth_or_interaction", depth or scripts > 0,
           "depth (mouse parallax across layers, a slow camera drift) or a reaction to the cursor, the clock or music is what "
           "separates a wallpaper from a looping picture",
