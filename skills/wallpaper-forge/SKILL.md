@@ -6,12 +6,15 @@ description: Make, improve, check, preview and package Wallpaper Engine wallpape
 # Wallpaper Forge
 
 `wpforge` builds Wallpaper Engine scenes and proves them with real engine frames. Every command prints JSON; exit 0 ok,
-1 check failed, 2 usage, 3 environment. The JSON usually carries a `next` line: follow it.
+1 check failed, 2 usage, 3 environment. The JSON usually carries a `next` line: follow it. An error carries `fix` or a
+working `example`: use it instead of guessing.
 
 ## Start every task
 1. `wpforge doctor` - forge, WE install and capture tooling.
 2. `wpforge plan "<the request in the user's words>"` - picks the route and prints its steps, facts and pitfalls. It also
    prints the path of the playbook: **read `docs/PLAYBOOK.md` once** before your first image or interactive scene.
+   When it prints `confirm_once`, show those directions to the user ONE time (skip it when the request already
+   answers them), then build to the end. `motion_rubric` is how every motion is judged: check each line.
 3. Never write a WE file by hand before `wpforge facts <topic>` (e.g. `facts scenescript`, `facts mask`, `facts tex`).
 
 ## Route A: a still picture -> a living scene
@@ -45,7 +48,8 @@ Repeat mask + add-effect per element until `review` says `showpiece` AND the she
   `masks/body_left`); the `use` field of the mask report is the exact name.
 - Shell quoting eats JSON on Windows: write the shapes to a file and pass `--shapes @hair.json`.
 - `capture` sizes its window to the canvas (portrait pictures give a portrait window); leave `--width/--height` out.
-- `wpforge capabilities` lists every command and option; `wpforge <command> --help` one command.
+- `wpforge capabilities --brief` lists every command with an example; `wpforge capabilities <command>` one command's
+  options. Do not print the full `capabilities` unless you need all of it.
 - Wrong effect or value? `add-effect` prints the effect id; `wpforge layers <project>` lists them;
   `wpforge remove <project> picture --effect <id>`, then add it again.
 - Camera drift or mouse parallax (`scene-set camerashake=true ...`): first `wpforge set-layer <project> picture
@@ -94,11 +98,13 @@ and masks, particles and scripts, and decodes textures to look at. For your own 
 
 ## Finish
 `wpforge sweep <project>` -> `wpforge bump <project> 1.0.0 --note "..."` -> `wpforge package <project>`.
+`wpforge verify <project>` runs validate, capture, gate and review in one go and ends with a `failures` list.
 Gate profiles: `scene` (lit pictures: rendered and alive) is the default with `--image`; `oled` for templates;
 override with `--profile`. Textures: `wpforge tex image|video|info`. Lessons for special builds: `docs/lessons/`.
 
 ## Boundaries
-- `capture` never touches the desktop wallpaper. `apply` does: only when the user asks. Workshop publishing is the
+- `capture` never touches the desktop wallpaper and hands the keyboard back (`focus` in its report). `apply` changes
+  the wallpaper: only when the user asks. Workshop publishing is the
   user's action in the WE editor.
 - Look at `sheet.jpg` before calling any look done; numbers prove it renders and moves, not that it is good.
 - Report evidence separately: validate (structure), capture (compile + render + gate), review (parts present), what

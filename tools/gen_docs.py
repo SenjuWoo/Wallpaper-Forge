@@ -1,42 +1,19 @@
 """Regenerate docs/COMMANDS.md from the live parser: python tools/gen_docs.py [--check]
 
---check exits 1 when the file is out of date (CI and the test suite run it), so the command reference can never drift
-from the code.
+--check exits 1 when the file is out of date (`wpforge verify` and the test suite make the same comparison), so the
+command reference can never drift from the code.
 """
-import io
-import json
 import sys
-from contextlib import redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from wpforge import cli  # noqa: E402
+from wpforge import docgen  # noqa: E402
 
 OUT = ROOT / "docs" / "COMMANDS.md"
 
-
-def render() -> str:
-    buf = io.StringIO()
-    with redirect_stdout(buf):
-        cli.main(["capabilities"])
-    caps = json.loads(buf.getvalue())
-    lines = ["# Command reference", "",
-             "Generated from the live parser by `python tools/gen_docs.py`; do not edit by hand.", "",
-             "Every command prints one JSON object. Exit codes: " +
-             ", ".join(f"`{k}` {v}" for k, v in caps["exit_codes"].items()) + ".", ""]
-    for c in caps["commands"]:
-        lines += [f"## `wpforge {c['command']}`", "", c["help"] or "", ""]
-        if c["args"]:
-            lines += ["| Argument | Required | Description |", "|---|---|---|"]
-            for a in c["args"]:
-                lines.append(f"| `{a['name']}` | {'yes' if a['required'] else 'no'} | {a['help'] or ''} |")
-            lines.append("")
-    return "\n".join(lines).rstrip() + "\n"
-
-
 if __name__ == "__main__":
-    text = render()
+    text = docgen.render()
     if "--check" in sys.argv:
         current = OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
         if current != text:

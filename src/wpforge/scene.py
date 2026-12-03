@@ -682,11 +682,8 @@ def layer_picture(project: Path, obj: dict) -> tuple[Path, str, bytes] | None:
         model = A.read_json(project / obj["image"])
         tname = A.read_json(project / model["material"])["passes"][0]["textures"][0]
         tfile = project / "materials" / f"{tname}.tex"
-        data = tfile.read_bytes()
-        if tex.info(data).get("kind") != "embedded":
-            return None
-        body = data[91:]
-        return tfile, ("png" if body[:4] == b"\x89PNG" else "jpg"), body
+        got = tex.embedded_file(tfile.read_bytes())
+        return (tfile, *got) if got else None
     except (OSError, ValueError, KeyError, IndexError, TypeError):
         return None
 

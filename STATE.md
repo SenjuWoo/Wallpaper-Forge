@@ -1,17 +1,18 @@
 # STATE - Wallpaper Forge
 
-- **Version**: 0.4.0 (source of truth `src/wpforge/__init__.py`)
+- **Version**: 0.5.0 (source of truth `src/wpforge/__init__.py`)
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
 - **Last known good**: `v0.4.0` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.4.0).
-- **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder. Tests: `python -I tests/run_tests.py`.
-- **Install/update**: `git pull`, then `.\Install.ps1` (tests, agent skill, PATH).
+- **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder. Gate: `wpforge verify` (`--quick` offline, half a second); tests alone: `python -I tests/run_tests.py`.
+- **Install/update**: `git pull`, then `.\Install.ps1` (tests, agent skill, PATH, doctor verdict).
 - **Docs**: `python tools/gen_docs.py` regenerates `docs/COMMANDS.md`; `--check` fails when it is stale.
 - **Logs**: JSON on stdout; capture/sweep reports in `<project>/.wpforge/captures/<ts>/capture.json`; engine log `<Wallpaper Engine>/log.txt`.
 
 ## NEXT ACTION
-- 0.4.0 is released and installed. Next work: see `Next / open`; read `docs/lessons/cold-acceptance-0.4.md` before changing
-  recipes or the skill, and rerun a cold small-model test after any change to them.
+- Nothing is in flight. Start with `wpforge verify` (it must end with `failures: []`), then take the first item under
+  "Next / open". `PLAN.md` holds the 0.5.0 audit with its evidence. Read `docs/lessons/cold-acceptance-0.4.md` before
+  changing recipes, routes or the skill, and rerun a cold small-model test after any change to them.
 
 ## Done
 - CLI: doctor, capabilities, plan, facts, templates, template-check, new, validate, lint, capture, sweep, oled-check, apply, bump, package.
@@ -19,8 +20,27 @@
   scene-set, layers, remove), interaction (scripts library, add-script, add-text, add-sound, add-property), review, study, unpack,
   gate profiles (`oled` / `scene`), contact sheet + motion map, `--still-camera`, per-run capture window, web/video projects in
   validate/bump/package, package excludes, playbook (`docs/PLAYBOOK.md`).
+- 0.5.0 (owner audit): isolated launcher, UTF-8 everywhere and a junction for folders the engine cannot spell, capture
+  hands the keyboard back and holds the machine screen lock, `package` validates the archive, readers name damaged
+  files, JSON usage errors with examples, `verify`, `capabilities --brief | <command>`, `plan` directions and motion
+  rubric, cache pruning (current + previous), Steam through the registry, release manifest and receipt.
 - Templates: oled-aurora, shader-starter. Facts verified against Wallpaper Engine 2.8.52 (`data/we-facts.json`).
-- CI (Windows + Ubuntu, Python 3.10/3.13/3.14), reproducible release workflow, Dependabot, issue/PR templates.
+- CI (Windows + Ubuntu, Python 3.10/3.14/3.15), reproducible release workflow, Dependabot, issue/PR templates.
+
+## Evidence (0.5.0, 2026-12-03, Wallpaper Engine 2.8.52, Python 3.14)
+- structural: `wpforge verify --quick` ok (payload, version, docs, recipes against the engine); offline suite 79 OK.
+- compile + render + gate: `wpforge verify` renders both templates live, gate `oled` pass; `sweep` of a scaffolded
+  project ok with empty stderr; a project in a folder named in Japanese and Spanish captures (it failed in 0.4.0).
+- keyboard: the foreground window sampled every 20 ms during a capture - 0.4.0: the pop-out was in front for about
+  9.2 s of the run; 0.5.0: 0 of about 600 samples in each of three runs.
+- isolation: `verify --quick` run from a folder holding `json.py`, `argparse.py` and `wpforge.py` that exit on import
+  passes (test `Launcher`); in 0.4.0 `doctor` died there.
+- numbers (same machine, same hour, 0.4.0 -> 0.5.0): `doctor` 0.74 s -> 0.38 s; `--help` 0.28 s -> 0.28 s; command list an
+  agent reads 30.9 KB (`capabilities`) -> 5.6 KB (`capabilities --brief`); one live capture 16.5 s -> 16.1 s; full gate
+  = one command, 43 s with two live renders.
+- not exercised: cursor, click and audio reactions, hours on the desktop, multi-monitor, GPU load; the screen lock
+  against a second real agent (only against a lock held by hand); Python 3.15 locally (CI runs it); `Uninstall.ps1`
+  beyond a parse check; the PATH branch of `Install.ps1` on a machine without the AI bundle.
 
 ## Evidence (0.4.0, 2026-12-03, Wallpaper Engine 2.8.52)
 - structural: offline suite 63 OK; `template-check` ok; `gen_docs.py --check` ok.

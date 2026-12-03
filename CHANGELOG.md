@@ -1,5 +1,59 @@
 # Changelog
 
+## [0.5.0] - 2026-12-03
+Owner audit: right on any path, silent when it works, leaves your keyboard alone, cheaper for an agent to drive.
+
+### Fixed
+- **A file in your folder could run inside the forge.** A `json.py` (or any module name) next to the wallpaper you
+  were working on was imported instead of Python's own. The launcher now runs isolated: the current folder,
+  `PYTHONPATH` and site-packages are not on the import path.
+- **`capture` and `sweep` took the keyboard.** The pop-out window became the foreground window for the whole run
+  (about nine seconds per capture), so typing went nowhere. It is now sent behind the other windows and the window you
+  were in gets the keyboard back; the report says which happened (`focus`).
+- **Folders with letters outside the system code page.** The frame paths came back garbled and the capture failed;
+  helper scripts and the forge now speak UTF-8 on any console code page, and a project the engine itself cannot open by
+  name is shown to it through a temporary junction.
+- **`package` could ship an archive that does not load.** An `--exclude` pattern that removed a file the scene needs
+  still printed `ok: true`. The archive is now unpacked and validated before it is kept; a failure names the file and
+  the fix, and no zip is left behind.
+- **Damaged files crashed readers.** A truncated or corrupt `.tex`, PNG or JPEG raised a bare `struct`, `zlib` or index
+  error; every reader now reports one error that names the file.
+- **Output on stderr when nothing was wrong.** `sweep` printed a note there; it is a `note` field of the report now.
+  Stderr stays empty unless the forge itself failed.
+- **Usage errors were plain text.** They are JSON like everything else, with the command's `usage`, a working
+  `example` and, for a mistyped command, the nearest names. A project that does not exist is exit 2 in every command
+  and lists the folders that were tried.
+- Wallpaper Engine is found through the Steam path in the registry, so a Steam on any drive works without
+  `WE_INSTALL_PATH`. A capture survives the engine starting a new `log.txt` mid-run, and asks for the window a second
+  time before it reports that none appeared.
+
+### Added
+- **`verify [project] [--quick]`**: one command for "is it right?". For the forge: payload, version mirrors, command
+  reference, recipes against the installed engine, templates scaffolded, validated and packaged twice, the test suite,
+  and a live render of every template when Wallpaper Engine is there. For a project: validate, capture, gate, review.
+  It ends with a `failures` list (check, cause, fix) and says which evidence tiers ran. `--quick` is the offline part
+  in under half a second; CI runs it.
+- **`capabilities --brief`** (every command with one line and an example, a sixth of the full listing) and
+  **`capabilities <command>`** (one command's options). Every command has a working example in `--help`, in
+  `capabilities` and in `docs/COMMANDS.md`.
+- **`plan` asks about direction once and states how motion is judged.** Picture and interaction routes print
+  `confirm_once` (two to four concrete directions to show the user before building) and `motion_rubric` (amplitude,
+  attachment, secondary motion, settle, loop, separation, audio only when asked, proof).
+- **The cache cleans up after itself.** `bump` keeps the current and the previous release snapshot, `package` the
+  current and the previous zip, `new --force` two backups, `capture` the last five runs; each report lists what was
+  removed (`pruned`) and names the `rollback` version. Only the forge's own `.wpforge` folder is ever pruned.
+- `capture` and `sweep` hold the machine's `screen` lock while they render when the AI bundle's lock tool is present,
+  so two agents never capture over each other; the report says so (`lock`) and how long the run took (`seconds`).
+- Releases carry `MANIFEST.json` (every file with its sha256) and `RECEIPT.json` (commit, tag, archive hash, how to
+  rebuild) next to `SHA256SUMS`.
+
+### Changed
+- `doctor` takes about half the time (the process table is asked directly instead of through `tasklist`, modules load
+  when a command needs them); its failures say which area they belong to (toolchain, payload, engine).
+- `Install.ps1` leaves other `PATH` entries exactly as stored, writes only when something changes, keeps one skill
+  backup instead of one per install, and ends with the `doctor` verdict. `Uninstall.ps1` follows the same rules.
+- CI runs on Python 3.10, 3.14 and 3.15.
+
 ## [0.4.0] - 2026-12-03
 Image scenes, interaction, review and study. The forge now covers what strong Workshop scenes are made of.
 

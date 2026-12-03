@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - name: Tests
         run: python -I tests/run_tests.py
       - name: Tag matches the forge version
@@ -34,7 +34,8 @@ jobs:
           git archive --format=zip --prefix=wallpaper-forge/ -o "dist/$name" "$GITHUB_REF_NAME"
           git archive --format=zip --prefix=wallpaper-forge/ -o "$RUNNER_TEMP/again.zip" "$GITHUB_REF_NAME"
           cmp "dist/$name" "$RUNNER_TEMP/again.zip"
-          (cd dist && sha256sum "$name" > SHA256SUMS && cat SHA256SUMS)
+          python -I tools/release_manifest.py "dist/$name" dist --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA"
+          (cd dist && sha256sum "$name" MANIFEST.json RECEIPT.json > SHA256SUMS && cat SHA256SUMS)
       - name: Release notes from CHANGELOG
         run: |
           v="${GITHUB_REF_NAME#v}"
@@ -43,7 +44,7 @@ jobs:
             echo
             awk -v v="$v" 'index($0, "## [" v "]") == 1 {f=1; next} index($0, "## [") == 1 {f=0} f' CHANGELOG.md
             echo
-            echo "Install: download the zip, extract, run \`Install.ps1\` (or clone and run it). Verify with \`SHA256SUMS\`."
+            echo "Install: download the zip, extract, run \`Install.ps1\` (or clone and run it). Verify with \`SHA256SUMS\`; \`MANIFEST.json\` lists every file with its hash, \`RECEIPT.json\` names the commit it was built from."
           } > notes.md
           cat notes.md
           test "$(grep -c '^- ' notes.md)" -gt 0
@@ -54,3 +55,5 @@ jobs:
           files: |
             dist/wallpaper-forge-${{ github.ref_name }}.zip
             dist/SHA256SUMS
+            dist/MANIFEST.json
+            dist/RECEIPT.json

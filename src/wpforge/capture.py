@@ -9,14 +9,14 @@ from __future__ import annotations
 import json
 import re
 import os
-import subprocess
+import sys
 import time
 from pathlib import Path
 
 from . import we
+from .core import run_powershell
 
 PS_SCRIPT = r"""
-$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
@@ -38,6 +38,33 @@ public static class WPF {
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  // The engine activates its new window, which takes the keyboard from whoever was typing. Send the pop-out behind
+  // every other window (PrintWindow reads it there just the same) and hand the foreground back. Windows only lets the
+  // foreground thread give focus away, so attach to the pop-out's input queue for the one call.
+  // "untouched": it never had the foreground; "restored": handed back; "taken": Windows refused.
+  public static string Yield(IntPtr h, IntPtr prev, int waitMs) {
+    for (int t = 0; t < waitMs && GetForegroundWindow() != h; t += 15) System.Threading.Thread.Sleep(15);
+    SetWindowPos(h, new IntPtr(1), 0, 0, 0, 0, 0x0013);          // HWND_BOTTOM, no move, no size, no activate
+    if (GetForegroundWindow() != h) return "untouched";
+    if (prev == IntPtr.Zero || prev == h || !IsWindow(prev)) return "taken";
+    uint pid; uint target = GetWindowThreadProcessId(h, out pid); uint me = GetCurrentThreadId();
+    AttachThreadInput(me, target, true); SetForegroundWindow(prev); AttachThreadInput(me, target, false);
+    System.Threading.Thread.Sleep(30);
+    return GetForegroundWindow() == h ? "taken" : "restored";
+  }
+  // wallpaper64.exe -control ... : argv built here because the engine is a windowed program (PowerShell's & would not wait)
+  public static int Control(string exe, string[] args) {
+    var sb = new StringBuilder();
+    foreach (var a in args) { if (sb.Length > 0) sb.Append(' '); if (a.IndexOf(' ') >= 0 || a.Length == 0) sb.Append('"').Append(a).Append('"'); else sb.Append(a); }
+    var psi = new System.Diagnostics.ProcessStartInfo(exe, sb.ToString()); psi.UseShellExecute = false; psi.CreateNoWindow = true;
+    using (var p = System.Diagnostics.Process.Start(psi)) { if (!p.WaitForExit(15000)) return -1; return p.ExitCode; }
+  }
   // A window counts only when it is visible AND has a client area: a dead 0x0 pop-out keeps its title.
   public static IntPtr Find(string title) {
     IntPtr found = IntPtr.Zero;
@@ -134,10 +161,22 @@ public static class WPF {
   }
 }
 '@
-$h = [IntPtr]::Zero
-$deadline = [DateTime]::UtcNow.AddSeconds([int]$env:WPF_WINDOW_TIMEOUT)
-while ($h -eq [IntPtr]::Zero -and [DateTime]::UtcNow -lt $deadline) { $h = [WPF]::Find($env:WPF_TITLE); if ($h -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 250 } }
-if ($h -eq [IntPtr]::Zero) { [Console]::Error.WriteLine('window not found: Wallpaper Engine did not open a pop-out titled ' + $env:WPF_TITLE + ' within ' + $env:WPF_WINDOW_TIMEOUT + ' s'); exit 2 }
+$prev = [WPF]::GetForegroundWindow()                 # whoever has the keyboard now gets it back
+$ctl = [string[]]($env:WPF_ARGS -split "`n")
+$rc = [WPF]::Control($env:WPF_EXE, $ctl)
+if ($rc -ne 0) { [Console]::Error.WriteLine('openWallpaper failed (exit ' + $rc + ')'); exit 4 }
+$h = [IntPtr]::Zero; $retried = $false; $timeout = [int]$env:WPF_WINDOW_TIMEOUT
+$start = [DateTime]::UtcNow; $deadline = $start.AddSeconds($timeout); $half = $start.AddSeconds($timeout / 2)
+while ($h -eq [IntPtr]::Zero -and [DateTime]::UtcNow -lt $deadline) {
+  $h = [WPF]::Find($env:WPF_TITLE)
+  if ($h -eq [IntPtr]::Zero) {
+    # half the time gone and no window: the engine may have dropped the request while it was starting; ask once more
+    if (-not $retried -and [DateTime]::UtcNow -gt $half) { $retried = $true; [void][WPF]::Control($env:WPF_EXE, $ctl) }
+    Start-Sleep -Milliseconds 30
+  }
+}
+if ($h -eq [IntPtr]::Zero) { [Console]::Error.WriteLine('window not found: Wallpaper Engine did not open a pop-out titled ' + $env:WPF_TITLE + ' within ' + $timeout + ' s (asked twice)'); exit 2 }
+$focus = [WPF]::Yield($h, $prev, 600)
 $frames = [int]$env:WPF_FRAMES; $iv = [int]$env:WPF_INTERVAL
 $out = @(); $files = @(); $err = $null
 try {
@@ -145,6 +184,7 @@ try {
   $sw = [Diagnostics.Stopwatch]::StartNew()
   for ($i = 0; $i -lt $frames; $i++) {
     if ($i -gt 0) { Start-Sleep -Milliseconds $iv }
+    if ([WPF]::GetForegroundWindow() -eq $h) { $again = [WPF]::Yield($h, $prev, 0); if ($focus -ne 'taken') { $focus = $again } }
     $t = $sw.ElapsedMilliseconds
     $bmp = [WPF]::Grab($h)
     $png = Join-Path $env:WPF_OUT ('frame' + $i + '.png')
@@ -166,15 +206,56 @@ try {
   $sheet = Join-Path $env:WPF_OUT 'sheet.jpg'; [WPF]::Sheet([string[]]$files, $sheet, 1920)
   if ($frames -gt 1) { $motion = Join-Path $env:WPF_OUT 'motion.jpg'; [WPF]::MotionMap($files[0], 64, 36, $motion) }
 } catch { $sheet = $null; $motion = $null }
-[Console]::Out.Write('{"closed":' + $closed.ToString().ToLower() + ',"sheet":' + (ConvertTo-Json $sheet) + ',"motion":' + (ConvertTo-Json $motion) + ',"frames":[' + ($out -join ',') + ']}')
+[Console]::Out.Write('{"closed":' + $closed.ToString().ToLower() + ',"focus":"' + $focus + '","retried":' + $retried.ToString().ToLower() + ',"sheet":' + (ConvertTo-Json $sheet) + ',"motion":' + (ConvertTo-Json $motion) + ',"frames":[' + ($out -join ',') + ']}')
 """
 
 
-def _run_ps(env: dict, timeout: int) -> subprocess.CompletedProcess:
-    import base64
-    b64 = base64.b64encode(PS_SCRIPT.encode("utf-16-le")).decode("ascii")
-    return subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", b64],
-                          capture_output=True, text=True, timeout=timeout, env={**os.environ, **env})
+def lock_tool() -> Path | None:
+    """The machine lock tool, when one is installed: WPFORGE_LOCK_TOOL, or machine_lock.py of the AI starter bundle
+    (UABS_ROOT, or the bundle path its machine map records). Optional: without it captures run unlocked."""
+    cands = [os.environ.get("WPFORGE_LOCK_TOOL")]
+    if os.environ.get("UABS_ROOT"):
+        cands.append(str(Path(os.environ["UABS_ROOT"]) / "TOOLS" / "machine_lock.py"))
+    try:
+        text = (Path.home() / ".uabs" / "profile" / "MACHINE-MAP.md").read_text(encoding="utf-8", errors="replace")
+        m = re.search(r"^- This bundle:\s*(.+?)\s*$", text, re.M)
+        if m:
+            cands.append(str(Path(m.group(1)) / "TOOLS" / "machine_lock.py"))
+    except OSError:
+        pass
+    return next((Path(c) for c in cands if c and Path(c).is_file()), None)
+
+
+class ScreenLock:
+    """One capture at a time per machine, so two agents never fight over the screen. Waits for a busy lock; when the
+    tool is missing or fails for its own reasons the capture goes ahead and the report says it ran unlocked."""
+
+    def __init__(self, ttl: int, wait: int = 240):
+        self.tool, self.ttl, self.wait = lock_tool(), ttl, wait
+        self.holder = f"wpforge capture (pid {os.getpid()})"
+        self.state, self.detail = "none (no lock tool installed)", ""
+
+    def _run(self, *args: str, timeout: int = 30):
+        import subprocess
+        return subprocess.run([sys.executable, "-I", str(self.tool), *args], capture_output=True, text=True, errors="replace", timeout=timeout)
+
+    def __enter__(self):
+        if self.tool:
+            try:
+                r = self._run("acquire", "screen", "--holder", self.holder, "--ttl", str(self.ttl), "--wait", str(self.wait),
+                              "--pid", str(os.getpid()), timeout=self.wait + 30)
+                self.state = "screen" if r.returncode == 0 else "busy" if r.returncode == 3 else f"none (lock tool exit {r.returncode})"
+                self.detail = (r.stdout or r.stderr).strip()
+            except Exception as e:                     # an optional tool never stops a capture
+                self.state = f"none (lock tool failed: {e})"
+        return self
+
+    def __exit__(self, *exc):
+        if self.state == "screen":
+            try:
+                self._run("release", "screen", "--holder", self.holder)
+            except Exception:
+                pass                                   # the lock names this process: it frees itself when we exit
 
 
 def save_jpeg(png: Path, jpg: Path, width: int = 1280) -> None:
@@ -187,8 +268,7 @@ def save_jpeg(png: Path, jpg: Path, width: int = 1280) -> None:
         "$p=New-Object Drawing.Imaging.EncoderParameters 1; $p.Param[0]=New-Object Drawing.Imaging.EncoderParameter([Drawing.Imaging.Encoder]::Quality,[long]90); "
         "$b.Save($env:WPF_OUTJ,$c,$p); $b.Dispose()"
     )
-    r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], capture_output=True, text=True,
-                       timeout=60, env={**os.environ, "WPF_IN": str(png), "WPF_OUTJ": str(jpg), "WPF_W": str(width)})
+    r = run_powershell(script, {"WPF_IN": png, "WPF_OUTJ": jpg, "WPF_W": width}, timeout=60)
     if r.returncode != 0 or not jpg.is_file():
         raise RuntimeError(f"jpeg conversion failed: {r.stderr.strip()}")
 
@@ -262,42 +342,97 @@ def unique_title() -> str:
     return f"wpforge_{os.getpid()}_{int(time.time() * 1000) % 100000000}"
 
 
+class EnginePath:
+    """The project folder under a name the engine can open. Wallpaper Engine reads `-file` in the system's ANSI code
+    page: a folder with letters outside it (Japanese on a Western system) arrives as `??` and the scene never loads.
+    Such a project is reached through a junction with a plain name in the temp folder, removed after the run; the
+    project itself is never moved or renamed."""
+
+    def __init__(self, project: Path):
+        self.project, self.path, self.link = project, project, None
+
+    def __enter__(self):
+        try:
+            str(self.project).encode("mbcs" if sys.platform == "win32" else "utf-8", "strict")
+        except UnicodeEncodeError:
+            import _winapi
+            import tempfile
+            link = Path(tempfile.mkdtemp(prefix="wpforge-")) / "project"
+            _winapi.CreateJunction(str(self.project.resolve()), str(link))
+            self.link = self.path = link
+        return self
+
+    def __exit__(self, *exc):
+        if self.link is not None:
+            for q in (self.link, self.link.parent):      # rmdir removes the junction, never what it points at
+                try:
+                    os.rmdir(q)
+                except OSError:
+                    pass
+        return False
+
+
 def capture(inst: we.WEInstall, project: Path, out_dir: Path, frames: int = 4, interval_ms: int = 1500, wait_ms: int = 6000,
             width: int = 1280, height: int = 720, title: str | None = None, close: bool = True,
             window_timeout_s: int = 45) -> dict:
     title = title or unique_title()
-    out_dir.mkdir(parents=True, exist_ok=True)
     entry = project / "project.json"
     if not entry.is_file():
         return {"ok": False, "error": f"no project.json in {project}", "usage": True}
+    out_dir.mkdir(parents=True, exist_ok=True)
+    budget = 90 + window_timeout_s + (wait_ms + frames * interval_ms) // 1000
+    t0 = time.monotonic()
+    with ScreenLock(ttl=budget + 60) as lock:
+        if lock.state == "busy":
+            return {"ok": False, "lock": "busy", "error": f"the screen is held by another capture ({lock.detail}) and did not come free in {lock.wait} s",
+                    "fix": "wait for the other run, or see who holds it: machine_lock.py status"}
+        with EnginePath(project) as seen:
+            r = _capture(inst, seen.path, seen.path / "project.json", out_dir, frames, interval_ms, wait_ms, width, height, title,
+                         close, window_timeout_s, budget)
+            if seen.link is not None:
+                r["engine_path"] = "the folder name has letters outside the system code page: the engine opened it through a temporary junction"
+    r.update(lock=lock.state, seconds=round(time.monotonic() - t0, 1))
+    return r
+
+
+def _capture(inst, project: Path, entry: Path, out_dir: Path, frames: int, interval_ms: int, wait_ms: int, width: int, height: int,
+             title: str, close: bool, window_timeout_s: int, budget: int) -> dict:
+    import subprocess
     started = False
     if not we.is_running():
         subprocess.Popen([inst.exe], close_fds=True)
         started = True
-        for _ in range(30):
-            time.sleep(1)
+        for _ in range(60):                        # it answers -control a few seconds after its process appears
+            time.sleep(0.5)
             if we.is_running():
                 break
         time.sleep(4)
     log_off = we.log_size(inst)
     known = {i for i, _ in log_entries(we.log_tail_before(inst, log_off)) if i is not None}
-    ok, msg = we.run_control(inst, ["-control", "openWallpaper", "-file", str(entry), "-playInWindow", title,
-                                    "-width", str(width), "-height", str(height), "-x", "80", "-y", "60"])
-    if not ok:
-        return {"ok": False, "error": f"openWallpaper failed: {msg}", "we_started": started}
-    env = {"WPF_TITLE": title, "WPF_OUT": str(out_dir), "WPF_FRAMES": str(frames), "WPF_INTERVAL": str(interval_ms),
-           "WPF_CLOSE": "1" if close else "0", "WPF_SETTLE": str(wait_ms), "WPF_WINDOW_TIMEOUT": str(window_timeout_s)}
-    r = _run_ps(env, timeout=90 + window_timeout_s + (wait_ms + frames * interval_ms) // 1000)
+    control = ["-control", "openWallpaper", "-file", str(entry), "-playInWindow", title,
+               "-width", str(width), "-height", str(height), "-x", "80", "-y", "60"]
+    env = {"WPF_TITLE": title, "WPF_OUT": out_dir, "WPF_FRAMES": frames, "WPF_INTERVAL": interval_ms, "WPF_CLOSE": "1" if close else "0",
+           "WPF_SETTLE": wait_ms, "WPF_WINDOW_TIMEOUT": window_timeout_s, "WPF_EXE": inst.exe, "WPF_ARGS": "\n".join(control)}
+    r = run_powershell(PS_SCRIPT, env, timeout=budget)
     log_lines = we.log_tail_since(inst, log_off)
     if r.returncode != 0:
-        return {"ok": False, "error": (r.stderr or "capture failed").strip(), "log": log_lines, "we_started": started,
-                "window": title}
-    res = json.loads(r.stdout)
+        fail = {"ok": False, "error": (r.stderr or "capture failed").strip(), "log": log_lines[-40:], "we_started": started, "window": title}
+        if r.returncode == 2:
+            fail["fix"] = ("open Wallpaper Engine once by hand and check it answers (its tray icon), then run the capture again; "
+                           "`wpforge doctor` shows whether the engine is running")
+        return fail
+    try:
+        res = json.loads(r.stdout)
+    except ValueError:
+        return {"ok": False, "error": f"the capture helper printed no report: {(r.stdout or r.stderr).strip()[:300]}", "window": title,
+                "we_started": started}
     shots = res["frames"]
     shader_errors = shader_errors_in(log_lines, project, project_effects(project), known_ids=known)
     proj_s = str(project).replace("\\", "/").lower()
     relevant = [t for i, t in log_entries(log_lines) if proj_s in t.replace("\\", "/").lower() or t in shader_errors
                 or (i is not None and i not in known)]
+    focus = {"untouched": "the pop-out never took the keyboard", "restored": "the pop-out took the keyboard and it was handed straight back",
+             "taken": "the pop-out kept the keyboard (Windows refused to hand it back): click your window"}.get(res.get("focus"), res.get("focus"))
     return {"ok": not shader_errors, "shader_errors": shader_errors, "window": title, "size": [width, height], "frames": shots,
             "log": relevant, "we_started": started, "closed": bool(res["closed"]), "sheet": res.get("sheet"),
-            "motion_map": res.get("motion")}
+            "motion_map": res.get("motion"), "focus": focus, "asked_twice": bool(res.get("retried"))}

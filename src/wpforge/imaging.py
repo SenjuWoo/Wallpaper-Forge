@@ -8,14 +8,12 @@ sprite and can patch the hole it leaves.
 """
 from __future__ import annotations
 
-import os
-import shutil
-import subprocess
 import sys
 from pathlib import Path
 
+from .core import powershell_exe, run_powershell
+
 PS = r"""
-$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System; using System.Drawing; using System.Drawing.Imaging; using System.Runtime.InteropServices;
@@ -144,14 +142,11 @@ $bmp.Dispose()
 
 
 def available() -> bool:
-    return sys.platform == "win32" and bool(shutil.which("powershell.exe") or shutil.which("powershell"))
+    return sys.platform == "win32" and bool(powershell_exe())
 
 
 def _run(env: dict) -> list[int]:
-    import base64
-    b64 = base64.b64encode(PS.encode("utf-16-le")).decode("ascii")
-    r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", b64],
-                       capture_output=True, text=True, timeout=300, env={**os.environ, **env})
+    r = run_powershell(PS, env, timeout=300)
     if r.returncode != 0:
         raise RuntimeError(f"image tool failed: {(r.stderr or r.stdout).strip()[:400]}")
     return [int(v) for v in r.stdout.split()]

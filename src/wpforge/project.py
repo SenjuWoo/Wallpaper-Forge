@@ -7,10 +7,8 @@ File shapes match what the WE 2.8 editor writes (checked against installed asset
 """
 from __future__ import annotations
 
-import datetime as _dt
 import json
 import re
-import shutil
 from pathlib import Path
 
 from . import shader
@@ -136,14 +134,59 @@ def backup(project: Path) -> Path | None:
     files = [f for f in ("project.json", "scene.json") if (project / f).is_file()]
     if not files:
         return None
-    dst = project / ".wpforge" / ("backup-" + _dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
+    import datetime
+    import shutil
+    dst = project / ".wpforge" / ("backup-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
     dst.mkdir(parents=True, exist_ok=True)
     for f in files:
         shutil.copy2(project / f, dst / f)
     for sub in ("effects", "materials", "shaders/effects"):
         if (project / sub).is_dir():
             shutil.copytree(project / sub, dst / sub, dirs_exist_ok=True)
+    prune(project / ".wpforge", keep=2, pattern="backup-[0-9]*")      # this backup and the one before it
     return dst
+
+
+KEEP_CAPTURES = 5     # capture folders kept per project (each holds full-size PNG frames)
+_VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+
+
+def version_key(p: Path) -> tuple | None:
+    """Sort key of a release snapshot folder named x.y.z; None for anything else (left alone by prune)."""
+    m = _VERSION.fullmatch(p.name)
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def zip_version_key(p: Path) -> tuple | None:
+    """Sort key of a package named <project>-x.y.z.zip."""
+    m = re.search(r"-(\d+)\.(\d+)\.(\d+)\.zip$", p.name)
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def prune(folder: Path, keep: int, pattern: str = "*", key=None, always: Path | None = None) -> list[str]:
+    """Keep the newest `keep` entries of a forge-owned folder and delete the rest; returns what was removed.
+
+    Order is `key(path)` when given (entries it returns None for are never touched), else modification time. Only
+    folders inside a project's `.wpforge` are ever pruned: that is the forge's own cache, never the wallpaper or
+    anything Git tracks. `always` names one entry that stays whatever its rank.
+    """
+    import shutil
+    if ".wpforge" not in folder.parts or not folder.is_dir():
+        return []
+    items = []
+    for q in folder.glob(pattern):
+        k = key(q) if key else (q.stat().st_mtime, q.name)
+        if k is not None and q != always:
+            items.append((k, q))
+    items.sort(reverse=True)
+    removed = []
+    for _, q in items[keep - 1 if always is not None and always.exists() else keep:]:
+        try:
+            shutil.rmtree(q) if q.is_dir() else q.unlink()
+            removed.append(q.relative_to(folder.parent).as_posix())
+        except OSError:
+            pass                                  # in use (an open frame): the next run takes it
+    return removed
 
 
 def next_id(scene: dict) -> int:

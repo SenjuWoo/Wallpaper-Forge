@@ -42,7 +42,16 @@
     "HLSL keywords as variable names (line, point, ...)",
     "unbounded loops",
     "letting glows fade to 1/255 instead of 0 on OLED"
-   ]
+   ],
+   "directions": {
+    "ask": "Before writing the shader, show these and let the user pick once, then build to the end.",
+    "options": [
+     "true-black OLED: sparse bright shapes on pure black, gate profile `oled`",
+     "full-frame field: noise, flow or plasma across the frame, gate profile `scene`",
+     "geometric: lines, grids, rings or particles drawn analytically, sharp edges"
+    ],
+    "skip_when": "the request names a template or describes the look"
+   }
   },
   {
    "id": "image-scene",
@@ -101,6 +110,26 @@
     "masks that cross a hard edge (a face, a horizon): the edge tears",
     "judging by numbers alone: open sheet.jpg and motion.jpg every time",
     "more than three expensive effects (blur, godrays, depth parallax)"
+   ],
+   "directions": {
+    "ask": "Before building, show these and let the user pick once; every option keeps the brief exactly as given, then build to the end without asking again.",
+    "options": [
+     "subtle cinemagraph: 3-5 masked motions at recipe strength, light air particles, still camera",
+     "lively: the same motions plus stronger secondary motion (jiggle, cloth, hair tips), one light effect, mouse parallax",
+     "atmospheric: weather or mood first (rain, snow, fog, embers, light shafts), 2-3 quiet motions under it, slow camera drift",
+     "interactive: lively plus cursor, click or music reactions (route `interactive-scene`)"
+    ],
+    "skip_when": "the request already names the motions, the mood and whether it reacts to input"
+   },
+   "rubric": [
+    "amplitude: each motion is small. Start at the recipe's strength (about half the effect's default) and raise it only when motion.jpg shows nothing in the region",
+    "attachment: a region moves from where it is anchored. Paint the flow map from the fixed end (hair root, shoulder strap, branch) toward the free end, and let the mask fade to 0 at the anchor so the join does not tear",
+    "secondary motion: neighbouring regions never move in step. Give each its own mask and effect with a different speed (x0.7 .. x1.3) or a time-offset map, so hair, cloth and chest read as separate things",
+    "settle: jiggle is not wobble. Jiggle = `shake` on a small region, higher speed, friction above 1 so it snaps and settles; sway or breathing = the same effect, larger region, low speed, friction 1. Pick by what the element is made of",
+    "loop: no visible restart. Periodic effects loop by themselves; a script or particle burst needs a period that divides the others or it pops",
+    "separation: a thing that moves on its own in front of the picture is its own layer (`cut`), not a masked region of the background",
+    "audio: bind a motion to music only when the request asks for it (the `shake` and `pulse` audio response option); otherwise it stays time-driven and works in silence",
+    "proof: `capture --preview`, then motion.jpg must light up inside each mask and stay dark outside it; `review` measures every mask against the capture"
    ]
   },
   {
@@ -162,6 +191,27 @@
     "registerAudioBuffers inside update",
     "a wallpaper that needs the mouse to look alive: it must also work untouched",
     "a game that moves bright UI nowhere for hours on an OLED (burn-in): keep HUD text dim or let it drift"
+   ],
+   "directions": {
+    "ask": "Before building, show these and let the user pick once; every option keeps the brief exactly as given, then build to the end without asking again.",
+    "options": [
+     "cursor: layers and light follow the pointer (parallax, a light under the cursor, eyes or head tracking)",
+     "click: a click plays a reaction on one element (a jiggle, a burst of particles, a toggle between two states)",
+     "ambient data: clock, date, music spectrum or media title drawn into the scene",
+     "small game: score, state and input handled in one SceneScript, picture layers as sprites"
+    ],
+    "skip_when": "the request already says what the user does and what answers"
+   },
+   "rubric": [
+    "amplitude: each motion is small. Start at the recipe's strength (about half the effect's default) and raise it only when motion.jpg shows nothing in the region",
+    "attachment: a region moves from where it is anchored. Paint the flow map from the fixed end (hair root, shoulder strap, branch) toward the free end, and let the mask fade to 0 at the anchor so the join does not tear",
+    "secondary motion: neighbouring regions never move in step. Give each its own mask and effect with a different speed (x0.7 .. x1.3) or a time-offset map, so hair, cloth and chest read as separate things",
+    "settle: jiggle is not wobble. Jiggle = `shake` on a small region, higher speed, friction above 1 so it snaps and settles; sway or breathing = the same effect, larger region, low speed, friction 1. Pick by what the element is made of",
+    "loop: no visible restart. Periodic effects loop by themselves; a script or particle burst needs a period that divides the others or it pops",
+    "separation: a thing that moves on its own in front of the picture is its own layer (`cut`), not a masked region of the background",
+    "response: a reaction starts within one frame of the input and eases back; a script that sets a value outright looks like a cut",
+    "idle: with no input the scene is still alive (time-driven motions keep running); input adds to them, it does not replace them",
+    "proof: `capture` runs every script and fails on a thrown error; cursor, click and audio reactions themselves are not rendered by the forge - say so and name what to try in the editor"
    ]
   },
   {

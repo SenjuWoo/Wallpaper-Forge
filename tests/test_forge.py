@@ -322,12 +322,9 @@ class Tex(unittest.TestCase):
 
 class Docs(unittest.TestCase):
     def test_commands_doc_is_current(self):
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("gen_docs", ROOT / "tools" / "gen_docs.py")
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        from wpforge import docgen
         current = (ROOT / "docs" / "COMMANDS.md").read_text(encoding="utf-8")
-        self.assertEqual(current, mod.render(), "run: python tools/gen_docs.py")
+        self.assertEqual(current, docgen.render(), "run: python tools/gen_docs.py")
 
     def test_public_text_has_no_machine_paths(self):
         bad = re.compile(r"[A-Za-z]:[\\/](Users|Backup)\b|SteamLibrary", re.I)

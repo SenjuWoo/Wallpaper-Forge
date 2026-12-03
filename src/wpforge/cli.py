@@ -2,22 +2,21 @@
 from __future__ import annotations
 
 import argparse
-import datetime as _dt
 import json
-import platform
 import re
-import shutil
-import subprocess
 import sys
-import zipfile
 from pathlib import Path
 
-from . import __version__, capture as C, cli_scene, oled, project as P, scene as S, shader, templates as T, tex as X, validate as V, we
+from . import __version__, cli_scene, project as P
+from .core import EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_ENV, CliError, describe, lazy, powershell_exe
+
+# loaded on first use: `wpforge --help`, `plan` and `facts` never pay for the capture or texture code
+C, oled, S, shader, T, X, V, we = (lazy(n) for n in ("capture", "oled", "scene", "shader", "templates", "tex", "validate", "we"))
 
 FORGE_ROOT = Path(__file__).resolve().parents[2]
 DATA = FORGE_ROOT / "data"
-EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_ENV = 0, 1, 2, 3
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
+EXAMPLES: dict[str, str] = {}      # command -> one working call, filled by build_parser; shown with every usage error
 
 
 def emit(obj: dict, code: int = EXIT_OK) -> int:
@@ -32,36 +31,53 @@ def _data(name: str) -> dict:
     return json.loads((DATA / name).read_text(encoding="utf-8"))
 
 
-def _project(arg: str) -> Path:
-    """A path, or a project folder name under WE's projects/myprojects."""
-    p = Path(arg)
-    if p.is_dir() or p.is_absolute() or any(s in arg for s in "/\\"):
-        return p.resolve()
+def _now(fmt: str = "%Y%m%d-%H%M%S") -> str:
+    import datetime
+    return datetime.datetime.now().strftime(fmt)
+
+
+def _assets() -> Path | None:
     inst = we.find_install()
-    if inst and (Path(inst.projects) / arg).is_dir():
-        return Path(inst.projects) / arg
-    return p.resolve()
+    return Path(inst.assets) if inst else None
+
+
+def _project(arg: str) -> Path:
+    """A project folder, or the name of one under Wallpaper Engine's projects/myprojects. A folder without project.json
+    is a usage error that lists every place looked in."""
+    p = Path(arg)
+    tried = [p.resolve()]
+    if not (p.is_dir() or p.is_absolute() or any(s in arg for s in "/\\")):
+        inst = we.find_install()
+        if inst:
+            tried.append(Path(inst.projects) / arg)
+    hit = next((t for t in tried if (t / "project.json").is_file()), None)
+    if hit is None:
+        raise CliError(f"no Wallpaper Engine project '{arg}' (no project.json there)", EXIT_USAGE, tried=[str(t) for t in tried],
+                       accepts="a folder that holds project.json, or the name of a folder under Wallpaper Engine's projects/myprojects",
+                       fix="wpforge new <name> --image <picture>   (or --template oled-aurora) creates one")
+    return hit
+
+
+def _file(arg: str, what: str) -> Path:
+    p = Path(arg)
+    if not p.is_file():
+        raise CliError(f"{what} not found: {arg}", EXIT_USAGE, tried=[str(p.resolve())])
+    return p
 
 
 # ---------------------------------------------------------------- commands
 
 def cmd_doctor(a) -> int:
+    """Three causes, reported apart: the forge's own payload, the toolchain it runs on, and the engine it drives."""
+    import platform
+    from . import verify
     forge = {"python": platform.python_version(), "python_ok": sys.version_info >= (3, 10), "root": str(FORGE_ROOT)}
-    payload_err = []
-    for f in ("we-facts.json", "routes.json", "oled-rules.json"):
-        try:
-            _data(f)
-        except (OSError, ValueError) as e:
-            payload_err.append(f"data/{f}: {e}")
-    tchecks = []
-    for t in T.list_templates():
-        r = T.check(t["id"])
-        tchecks.append({"id": t["id"], "errors": r["errors"]})
-        payload_err += [f"template {t['id']}: {e}" for e in r["errors"]]
-    forge["payload_errors"] = payload_err
-    forge["templates"] = tchecks
-    ps = shutil.which("powershell.exe") or shutil.which("powershell")
-    tools = {"powershell": ps, "capture_available": bool(ps) and sys.platform == "win32"}
+    payload = verify.payload_failures()
+    forge["payload_errors"] = [f"{f['file']}: {f['cause']}" for f in payload]
+    forge["templates"] = [{"id": t["id"], "errors": [f["cause"] for f in payload if f["file"] == f"templates/{t['id']}"]}
+                          for t in T.list_templates()]
+    ps = powershell_exe()
+    tools = {"powershell": ps, "capture_available": bool(ps) and sys.platform == "win32", "machine_lock": C.lock_tool() is not None}
     inst = we.find_install()
     engine = {"found": bool(inst), "searched": [str(c) for c in we.candidates()]}
     if inst:
@@ -69,15 +85,18 @@ def cmd_doctor(a) -> int:
                       log_readable=Path(inst.log).is_file())
     failures = []
     if not forge["python_ok"]:
-        failures.append({"what": "python < 3.10", "fix": "use the shared Python 3.10+ runtime"})
-    if payload_err:
-        failures.append({"what": "forge payload broken", "fix": "restore data/ and templates/ from git (git checkout -- data templates)"})
+        failures.append({"area": "toolchain", "what": "python < 3.10", "fix": "use Python 3.10 or newer"})
+    if payload:
+        failures.append({"area": "payload", "what": "forge payload broken: " + "; ".join(forge["payload_errors"][:3]),
+                         "fix": "restore the forge's own files: git checkout -- data templates   (or reinstall the release zip)"})
     if not inst:
-        failures.append({"what": "Wallpaper Engine not found", "fix": "install it from Steam, or set WE_INSTALL_PATH to its folder"})
+        failures.append({"area": "engine", "what": "Wallpaper Engine not found",
+                         "fix": "install it from Steam, or set WE_INSTALL_PATH to its folder (the one holding wallpaper64.exe)"})
     if not tools["capture_available"]:
-        failures.append({"what": "capture unavailable (needs Windows PowerShell)", "fix": "run capture on Windows"})
-    code = EXIT_OK if not failures else (EXIT_ENV if forge["python_ok"] and not payload_err else EXIT_FAIL)
-    return emit({"command": "doctor", "forge_health": forge, "engine": engine, "tools": tools, "failures": failures}, code)
+        failures.append({"area": "toolchain", "what": "capture unavailable (needs Windows PowerShell)", "fix": "run capture, sweep, grid and cut on Windows"})
+    code = EXIT_OK if not failures else (EXIT_ENV if forge["python_ok"] and not payload else EXIT_FAIL)
+    return emit({"command": "doctor", "forge_health": forge, "engine": engine, "tools": tools, "failures": failures,
+                 "next": "wpforge verify --quick checks the recipes against this engine version"}, code)
 
 
 def cmd_capabilities(a) -> int:
@@ -85,6 +104,11 @@ def cmd_capabilities(a) -> int:
     cmds = []
     for act in parser._subparsers._group_actions:  # generated from the live parser, never a hand list
         for name, sp in act.choices.items():
+            if a.name and name != a.name:
+                continue
+            if a.brief:
+                cmds.append({"command": name, "help": sp.description})
+                continue
             opts = []
             for o in sp._actions:
                 if o.dest == "help":
@@ -92,9 +116,23 @@ def cmd_capabilities(a) -> int:
                 positional_required = not o.option_strings and o.nargs not in ("?", "*")
                 opts.append({"name": o.option_strings[0] if o.option_strings else o.dest, "help": o.help,
                              "required": bool(o.required) or positional_required})
-            cmds.append({"command": name, "help": sp.description, "args": opts})
-    return emit({"command": "capabilities", "commands": cmds, "templates": [t["id"] for t in T.list_templates()],
-                 "exit_codes": {"0": "ok", "1": "check failed", "2": "usage", "3": "environment (WE missing)"}})
+            cmds.append({"command": name, "help": sp.description, "example": EXAMPLES.get(name), "args": opts})
+    if a.name and not cmds:
+        raise CliError(f"no command '{a.name}'", EXIT_USAGE, **_nearest(a.name, list(EXAMPLES)))
+    out = {"command": "capabilities", "commands": cmds}
+    if not a.name:
+        out.update(templates=[t["id"] for t in T.list_templates()],
+                   exit_codes={"0": "ok", "1": "check failed", "2": "usage", "3": "environment (WE missing)"})
+    if a.brief:
+        out["next"] = "wpforge capabilities <command> lists one command's options and an example"
+    return emit(out)
+
+
+def cmd_verify(a) -> int:
+    from . import verify
+    proj = _project(a.project) if a.project else None
+    r = verify.run(proj, quick=a.quick, sweep=a.sweep)
+    return emit({"command": "verify", **r}, EXIT_OK if not r["failures"] else EXIT_FAIL)
 
 
 def cmd_plan(a) -> int:
@@ -105,9 +143,10 @@ def cmd_plan(a) -> int:
     facts = {f["id"]: f for f in _data("we-facts.json")["facts"]}
     return emit({"command": "plan", "task": a.task, "route": best["id"], "summary": best["summary"], "steps": best["steps"],
                  "facts": [facts[i] for i in best["facts"] if i in facts], "avoid": best["avoid"],
+                 "confirm_once": best.get("directions"), "motion_rubric": best.get("rubric"),
                  "oled_rules": _data("oled-rules.json")["design_rules"] if "oled" in words else None,
                  "alternatives": [r["id"] for s, r in scored[1:] if s > 0],
-                 "playbook": str(Path(__file__).resolve().parents[2] / "docs" / "PLAYBOOK.md"),
+                 "playbook": str(FORGE_ROOT / "docs" / "PLAYBOOK.md"),
                  "read_first": "the playbook, once: what a strong scene is made of and how to build each part"})
 
 
@@ -152,7 +191,7 @@ def cmd_new(a) -> int:
     for f, text in (("VERSION", "0.1.0\n"),):
         if not (dest / f).exists():
             P.write_text(dest / f, text)
-    v = V.validate(dest, Path(we.find_install().assets) if we.find_install() else None)
+    v = V.validate(dest, _assets())
     nxt = (f"wpforge grid \"{dest}\"  (look at it, write regions down), then wpforge recipes / mask / add-effect / add-particles, "
            f"wpforge capture \"{dest}\" --preview, wpforge review \"{dest}\"") if a.image else f"wpforge capture \"{dest}\" --preview"
     return emit({"command": "new", **r, "validate": v, "next": nxt}, EXIT_OK if v["ok"] else EXIT_FAIL)
@@ -161,10 +200,8 @@ def cmd_new(a) -> int:
 def _new_from_image(a, dest: Path) -> dict:
     """A scene whose first layer is the picture. The canvas takes the picture's own size unless --width/--height say
     otherwise; the profile is `scene` (judged as a picture that lives) unless --profile oled asks for the true-black gate."""
-    img = Path(a.image)
-    if not img.is_file():
-        raise FileNotFoundError(f"image not found: {img}")
-    _, iw, ih = X.image_size(img.read_bytes())
+    img = _file(a.image, "image")
+    _, _, iw, ih = X.picture(img)
     w, h = int(a.width or iw), int(a.height or ih)
     sj = dest / "scene.json"
     if sj.is_file() and P.read_json(sj).get("objects") and not a.force:
@@ -193,7 +230,7 @@ def cmd_validate(a) -> int:
 
 
 def cmd_lint(a) -> int:
-    frag = Path(a.frag).read_text(encoding="utf-8")
+    frag = _file(a.frag, "shader file").read_text(encoding="utf-8")
     r = shader.lint(frag)
     return emit({"command": "lint", "file": a.frag, **r, "material_keys": list(shader.material_keys(frag))}, EXIT_OK if not r["errors"] else EXIT_FAIL)
 
@@ -205,11 +242,10 @@ def cmd_capture(a) -> int:
         return emit({"command": "capture", "error": "Wallpaper Engine not found"}, EXIT_ENV)
     if sys.platform != "win32":
         return emit({"command": "capture", "error": "capture needs Windows"}, EXIT_ENV)
-    if not (proj / "project.json").is_file():
-        return emit({"command": "capture", "project": str(proj), "error": f"no project.json in {proj}"}, EXIT_USAGE)
-    out = Path(a.out) if a.out else proj / ".wpforge" / "captures" / _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    out = Path(a.out) if a.out else proj / ".wpforge" / "captures" / _now()
     if getattr(a, "still_camera", False) and (proj / "scene.json").is_file():
         # camera shake and parallax move every pixel, which hides which REGIONS move: render a copy without them
+        import shutil
         import tempfile
         tmp = Path(tempfile.mkdtemp(prefix="wpforge-still-"))
         try:
@@ -253,14 +289,22 @@ def _window_size(proj: Path, width: int | None, height: int | None) -> tuple[int
     return max(2, int(round(cw * k / 2)) * 2), max(2, int(round(ch * k / 2)) * 2), None
 
 
-def _capture_report(a, inst, proj: Path, out: Path, command: str, gate_skip: tuple = (), profile_of: Path | None = None) -> int:
+def _capture_report(a, inst, proj: Path, out: Path, command: str, gate_skip: tuple = (), profile_of: Path | None = None,
+                    note: str | None = None) -> int:
     a.width, a.height, size_note = _window_size(proj, a.width, a.height)
     r = C.capture(inst, proj, out, frames=a.frames, interval_ms=a.interval, wait_ms=a.wait, width=a.width, height=a.height,
                   close=not a.keep_open, title=getattr(a, "title", None))
     report = {"command": command, "project": str(proj), "out": str(out), "capture_ok": r.get("ok"), "error": r.get("error"),
               "window": r.get("window"), "sheet": r.get("sheet"), "motion_map": r.get("motion_map"),
               "shader_errors": r.get("shader_errors", []), "log": r.get("log", []), "we_started": r.get("we_started"),
-              "window_closed": r.get("closed"), "window_size": [a.width, a.height]}
+              "window_closed": r.get("closed"), "window_size": [a.width, a.height], "focus": r.get("focus"),
+              "lock": r.get("lock"), "seconds": r.get("seconds")}
+    if r.get("engine_path"):
+        report["engine_path"] = r["engine_path"]
+    if r.get("fix"):
+        report["fix"] = r["fix"]
+    if note:
+        report["note"] = note
     if size_note:
         report["window_note"] = size_note
     code = EXIT_OK if r.get("ok") else EXIT_FAIL
@@ -295,9 +339,11 @@ def _capture_report(a, inst, proj: Path, out: Path, command: str, gate_skip: tup
             report["preview_skipped"] = "render failed, blank or gate failed: existing preview kept"
     report["evidence_tier"] = "render (real Wallpaper Engine frames in a pop-out window); long-run desktop behaviour not exercised"
     if out.is_dir():
+        home = profile_of or proj
+        if not getattr(a, "out", None):               # the forge's own capture folder: keep the newest few, not every run
+            report["pruned"] = P.prune(home / ".wpforge" / "captures", keep=P.KEEP_CAPTURES)
         (out / "capture.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         if command in ("capture", "capture-still-camera") and report.get("metrics"):      # `review` reads the latest one
-            home = profile_of or proj
             last = home / ".wpforge" / ("last-capture.json" if command == "capture" else "last-capture-still.json")
             last.parent.mkdir(parents=True, exist_ok=True)
             last.write_text(json.dumps({k: report.get(k) for k in ("out", "capture_ok", "profile", "metrics", "gate", "shader_errors", "sheet", "motion_map")}, indent=1), encoding="utf-8")
@@ -313,13 +359,12 @@ def _capture_report(a, inst, proj: Path, out: Path, command: str, gate_skip: tup
 def cmd_sweep(a) -> int:
     """Gate the whole animation cycle: copy the project to a temp folder, shorten every `#define PERIOD` to --period
     seconds and grab --frames frames spread over one cycle. Motion is not gated (time is compressed)."""
+    import shutil
     import tempfile
     proj = _project(a.project)
     inst = we.find_install()
     if not inst:
         return emit({"command": "sweep", "error": "Wallpaper Engine not found"}, EXIT_ENV)
-    if not (proj / "project.json").is_file():
-        return emit({"command": "sweep", "project": str(proj), "error": f"no project.json in {proj}"}, EXIT_USAGE)
     tmp = Path(tempfile.mkdtemp(prefix="wpforge-sweep-"))
     try:
         changed = []
@@ -336,20 +381,23 @@ def cmd_sweep(a) -> int:
                 shutil.copy2(f, dst)
         a.interval = max(200, int(a.period * 1000 / a.frames))
         a.preview = False
-        out = Path(a.out) if a.out else proj / ".wpforge" / "captures" / ("sweep-" + _dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
+        out = Path(a.out) if a.out else proj / ".wpforge" / "captures" / ("sweep-" + _now())
         if not changed:
             # stock effects and particles have no PERIOD to compress: watch the scene in real time over the same span
-            print(json.dumps({"note": f"no shader defines PERIOD: {a.frames} frames over {a.period:.0f}s of real time"}), file=sys.stderr)
-            return _capture_report(a, inst, proj, out, "sweep")
-        print(json.dumps({"note": f"period {a.period}s in {', '.join(changed)}"}), file=sys.stderr)
-        return _capture_report(a, inst, tmp, out, "sweep", gate_skip=("motion",), profile_of=proj)
+            return _capture_report(a, inst, proj, out, "sweep",
+                                   note=f"no shader defines PERIOD: {a.frames} frames over {a.period:.0f}s of real time")
+        return _capture_report(a, inst, tmp, out, "sweep", gate_skip=("motion",), profile_of=proj,
+                               note=f"cycle compressed to {a.period:g}s in {', '.join(changed)}; motion is not gated")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
 def cmd_oled_check(a) -> int:
-    rep = json.loads(Path(a.capture_json).read_text(encoding="utf-8"))
-    if "metrics" not in rep:
+    try:
+        rep = json.loads(_file(a.capture_json, "capture.json").read_text(encoding="utf-8"))
+    except ValueError as e:
+        raise CliError(f"{a.capture_json} is not JSON: {e}", EXIT_USAGE) from None
+    if not isinstance(rep.get("metrics"), dict):
         return emit({"command": "oled-check", "error": "capture.json has no metrics"}, EXIT_FAIL)
     g = oled.gate(rep["metrics"], profile=a.profile or rep.get("profile") or "oled")
     return emit({"command": "oled-check", "metrics": rep["metrics"], "gate": g, "oled_gate": g}, EXIT_OK if g["pass"] else EXIT_FAIL)
@@ -368,7 +416,8 @@ def cmd_bump(a) -> int:
     proj = _project(a.project)
     if not SEMVER.match(a.new_version):
         return emit({"command": "bump", "error": "version must be x.y.z"}, EXIT_USAGE)
-    v = V.validate(proj, Path(we.find_install().assets) if we.find_install() else None)
+    import shutil
+    v = V.validate(proj, _assets())
     if not v["ok"]:
         return emit({"command": "bump", "error": "project fails validate; fix before bumping", "validate": v}, EXIT_FAIL)
     old = (proj / "VERSION").read_text(encoding="utf-8").strip() if (proj / "VERSION").is_file() else None
@@ -388,37 +437,64 @@ def cmd_bump(a) -> int:
     P.write_text(proj / "VERSION", a.new_version + "\n")
     cl = proj / "CHANGELOG.txt"
     prev = cl.read_text(encoding="utf-8") if cl.is_file() else ""
-    entry = f"{a.new_version} - {_dt.date.today().isoformat()}\n  {a.note or 'release'}\n\n"
+    entry = f"{a.new_version} - {_now('%Y-%m-%d')}\n  {a.note or 'release'}\n\n"
     P.write_text(cl, entry + prev)
     P.write_text(proj / ".wpforge" / "last-known-good.txt", a.new_version + "\n")
-    return emit({"command": "bump", "project": str(proj), "from": old, "to": a.new_version, "snapshot": str(snap)})
+    # this release and the one before it (the rollback) stay; older snapshots, zips and overwrite backups go
+    pruned = (P.prune(snap.parent, keep=2, key=P.version_key) + P.prune(proj / ".wpforge" / "dist", keep=2, pattern="*.zip", key=P.zip_version_key)
+              + P.prune(proj / ".wpforge", keep=2, pattern="backup-[0-9]*"))
+    return emit({"command": "bump", "project": str(proj), "from": old, "to": a.new_version, "snapshot": str(snap),
+                 "rollback": old if old and (snap.parent / old).is_dir() else None, "pruned": pruned})
 
 
 def cmd_package(a) -> int:
     proj = _project(a.project)
-    v = V.validate(proj, Path(we.find_install().assets) if we.find_install() else None)
+    import hashlib
+    import shutil
+    import tempfile
+    import zipfile
+    assets = _assets()
+    v = V.validate(proj, assets)
     if not v["ok"]:
         return emit({"command": "package", "error": "project fails validate", "validate": v}, EXIT_FAIL)
     ver = (proj / "VERSION").read_text(encoding="utf-8").strip() if (proj / "VERSION").is_file() else "0.0.0"
     out = Path(a.out) if a.out else proj / ".wpforge" / "dist"
     out.mkdir(parents=True, exist_ok=True)
     z = out / f"{proj.name}-{ver}.zip"
+    part = z.with_name(z.name + ".partial")
     files = P.runtime_files(proj, exclude=a.exclude)
-    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+    excluded = sorted(set(P.forge_config(proj).get("exclude", [])) | set(a.exclude or []))
+    with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as zf:
         for f in files:  # fixed timestamps + sorted order = identical bytes on rebuild
             zi = zipfile.ZipInfo(f.relative_to(proj).as_posix(), date_time=(2020, 1, 1, 0, 0, 0))
             zi.compress_type = zipfile.ZIP_DEFLATED
             zi.external_attr = 0o644 << 16
             zf.writestr(zi, f.read_bytes())
-    import hashlib
+    # the archive is what people get: unpack it and validate THAT, so an exclude that removed a file the scene needs
+    # fails here and not on someone's desktop
+    tmp = Path(tempfile.mkdtemp(prefix="wpforge-pkg-"))
+    try:
+        with zipfile.ZipFile(part) as zf:
+            zf.extractall(tmp)
+        shipped = V.validate(tmp, assets, profile=P.profile(proj))   # wpforge.json does not ship
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if not shipped["ok"]:
+        part.unlink(missing_ok=True)
+        return emit({"command": "package", "error": "the archive would not load: a file the wallpaper needs is left out",
+                     "excluded": excluded, "validate": {**shipped, "errors": [e.replace(str(tmp), "<archive>") for e in shipped["errors"]]},
+                     "fix": "drop the --exclude pattern (or the wpforge.json \"exclude\" entry) that matches the missing file"}, EXIT_FAIL)
+    part.replace(z)
     sha = hashlib.sha256(z.read_bytes()).hexdigest()
-    return emit({"command": "package", "zip": str(z), "sha256": sha, "bytes": z.stat().st_size,
-                 "excluded": sorted(set(P.forge_config(proj).get("exclude", [])) | set(a.exclude or [])),
-                 "files": [f.relative_to(proj).as_posix() for f in files]})
+    pruned = P.prune(out, keep=2, pattern=f"{proj.name}-*.zip", key=P.zip_version_key, always=z) if not a.out else []
+    return emit({"command": "package", "zip": str(z), "sha256": sha, "bytes": z.stat().st_size, "excluded": excluded,
+                 "archive_validated": True, "pruned": pruned, "files": [f.relative_to(proj).as_posix() for f in files]})
 
 
 def _probe_video(path: Path) -> dict:
     """ffprobe the first video stream; {} when ffprobe is not installed (optional tool)."""
+    import shutil
+    import subprocess
     exe = shutil.which("ffprobe")
     if not exe:
         return {}
@@ -431,9 +507,7 @@ def _probe_video(path: Path) -> dict:
 
 
 def cmd_tex(a) -> int:
-    src = Path(a.src)
-    if not src.is_file():
-        return emit({"command": "tex", "error": f"not found: {src}"}, EXIT_USAGE)
+    src = _file(a.src, "input file")
     if a.action == "info":
         return emit({"command": "tex", "file": str(src), **X.info(src.read_bytes())})
     if not a.out:
@@ -470,26 +544,54 @@ def cmd_tex(a) -> int:
 
 # ---------------------------------------------------------------- parser
 
+class _Parser(argparse.ArgumentParser):
+    """argparse prints prose on stderr and exits; an agent needs the same thing as JSON on stdout."""
+
+    def error(self, message):
+        raise CliError(message, EXIT_USAGE, usage=" ".join(self.format_usage().split()).removeprefix("usage: "))
+
+
+def _nearest(word: str, names: list[str]) -> dict:
+    import difflib
+    close = difflib.get_close_matches(word, names, n=3, cutoff=0.5) or [n for n in names if word in n][:3]
+    return {"did_you_mean": close} if close else {}
+
+
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="wpforge", description="Wallpaper Forge: build, check, capture and package Wallpaper Engine scene wallpapers.")
+    p = _Parser(prog="wpforge", description="Wallpaper Forge: build, check, capture and package Wallpaper Engine scene wallpapers.")
     p.add_argument("--version", action="version", version=f"wpforge {__version__}")
     sub = p.add_subparsers(dest="cmd", metavar="<command>")
 
-    def add(name, fn, desc):
-        sp = sub.add_parser(name, description=desc, help=desc)
+    def add(name, fn, desc, example):
+        sp = sub.add_parser(name, description=desc, help=desc, epilog=f"example: {example}")
         sp.set_defaults(fn=fn)
+        EXAMPLES[name] = example
         return sp
 
-    add("doctor", cmd_doctor, "Check forge health, WE discovery and capture tooling separately")
-    add("capabilities", cmd_capabilities, "List commands and options (generated from this parser)")
-    sp = add("plan", cmd_plan, "Route a wallpaper request: steps, verified facts, what to avoid")
+    add("doctor", cmd_doctor, "Check forge health, WE discovery and capture tooling separately",
+             'wpforge doctor')
+    sp = add("capabilities", cmd_capabilities, "List commands and options (generated from this parser)",
+             'wpforge capabilities --brief')
+    sp.add_argument("name", nargs="?", help="one command: its options and an example")
+    sp.add_argument("--brief", action="store_true", help="names and one line each (a tenth of the full listing)")
+    sp = add("verify", cmd_verify, "Run every check and end with a `failures` list: the forge itself, or one project",
+             "wpforge verify --quick")
+    sp.add_argument("project", nargs="?", help="project folder or name (default: verify the forge itself)")
+    sp.add_argument("--quick", action="store_true", help="offline checks only, about a second: no test suite, no rendering")
+    sp.add_argument("--sweep", action="store_true", help="also gate the whole animation cycle (adds about a minute per scene)")
+    sp = add("plan", cmd_plan, "Route a wallpaper request: steps, verified facts, what to avoid",
+             'wpforge plan "make my picture of a lake at dusk come alive"')
     sp.add_argument("task", help="the request in plain words")
-    sp = add("facts", cmd_facts, "Query verified Wallpaper Engine facts (with provenance)")
+    sp = add("facts", cmd_facts, "Query verified Wallpaper Engine facts (with provenance)",
+             'wpforge facts scenescript')
     sp.add_argument("query", nargs="?", help="substring to filter by id or text")
-    add("templates", cmd_templates, "List project templates")
-    sp = add("template-check", cmd_template_check, "Check templates: shader lint and property/material-key consistency")
+    add("templates", cmd_templates, "List project templates",
+             'wpforge templates')
+    sp = add("template-check", cmd_template_check, "Check templates: shader lint and property/material-key consistency",
+             'wpforge template-check oled-aurora')
     sp.add_argument("id", nargs="?", help="template id (default: all)")
-    sp = add("new", cmd_new, "Create a scene project from a template (in WE myprojects, or --into a folder)")
+    sp = add("new", cmd_new, "Create a scene project from a template (in WE myprojects, or --into a folder)",
+             'wpforge new lake_dusk --image lake.png')
     sp.add_argument("name", help="project folder name (ignored with --into)")
     sp.add_argument("--template", default="oled-aurora", help="template id (default oled-aurora)")
     sp.add_argument("--title", help="wallpaper title")
@@ -501,13 +603,16 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--fit", choices=["cover", "contain", "none"], default="cover", help="with --image: how the picture fills the canvas")
     sp.add_argument("--layer-name", help="with --image: name of the picture layer (default picture)")
     sp.add_argument("--profile", choices=list(P.PROFILES), help="gate profile: oled (true black) or scene (a picture that lives); default oled, scene with --image")
-    sp = add("validate", cmd_validate, "Structural validation (files, effects, bindings, shader lint, OLED scene settings)")
+    sp = add("validate", cmd_validate, "Structural validation (files, effects, bindings, shader lint, OLED scene settings)",
+             'wpforge validate lake_dusk')
     sp.add_argument("project", help="project folder or name under myprojects")
     sp.add_argument("--no-oled", action="store_true", help="skip OLED scene rules")
     sp.add_argument("--profile", choices=list(P.PROFILES), help="override the project's gate profile")
-    sp = add("lint", cmd_lint, "Lint one fragment shader against WE's dialect")
+    sp = add("lint", cmd_lint, "Lint one fragment shader against WE's dialect",
+             'wpforge lint lake_dusk/shaders/effects/glow.frag')
     sp.add_argument("frag", help=".frag file")
-    sp = add("capture", cmd_capture, "Render in a WE pop-out window, grab PNG frames, run the OLED gate (desktop untouched)")
+    sp = add("capture", cmd_capture, "Render in a WE pop-out window, grab PNG frames, run the OLED gate (desktop untouched)",
+             'wpforge capture lake_dusk --preview')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("--frames", type=int, default=4, help="frames to grab (default 4)")
     sp.add_argument("--interval", type=int, default=2000, help="ms between frames (default 2000)")
@@ -521,7 +626,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--title", help="pop-out window title (default: unique per run, so parallel captures never mix)")
     sp.add_argument("--profile", choices=list(P.PROFILES), help="override the project's gate profile")
     sp.add_argument("--still-camera", action="store_true", help="render a copy with camera shake and parallax off, so motion.jpg shows which regions move")
-    sp = add("sweep", cmd_sweep, "Gate the whole animation cycle: temp copy with a shortened PERIOD, frames across one cycle")
+    sp = add("sweep", cmd_sweep, "Gate the whole animation cycle: temp copy with a shortened PERIOD, frames across one cycle",
+             'wpforge sweep lake_dusk --frames 16')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("--period", type=float, default=40.0, help="compressed cycle length in seconds (default 40)")
     sp.add_argument("--frames", type=int, default=16, help="frames across the cycle (default 16)")
@@ -533,24 +639,29 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--keep-open", action="store_true", help="leave the pop-out window open")
     sp.add_argument("--title", help="pop-out window title (default: unique per run)")
     sp.add_argument("--profile", choices=list(P.PROFILES), help="override the project's gate profile")
-    sp = add("oled-check", cmd_oled_check, "Re-run the gate on a saved capture.json")
+    sp = add("oled-check", cmd_oled_check, "Re-run the gate on a saved capture.json",
+             'wpforge oled-check lake_dusk/.wpforge/captures/20260101-120000/capture.json')
     sp.add_argument("capture_json", help="path to capture.json")
     sp.add_argument("--profile", choices=list(P.PROFILES), help="gate profile (default: the one the capture used)")
-    sp = add("apply", cmd_apply, "Set the project as the desktop wallpaper (explicit; changes the user's wallpaper)")
+    sp = add("apply", cmd_apply, "Set the project as the desktop wallpaper (explicit; changes the user's wallpaper)",
+             'wpforge apply lake_dusk --monitor 0')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("--monitor", type=int, default=0, help="monitor index (default 0)")
-    sp = add("bump", cmd_bump, "Validate, snapshot runtime files as last known good, set VERSION, prepend CHANGELOG.txt")
+    sp = add("bump", cmd_bump, "Validate, snapshot runtime files as last known good, set VERSION, prepend CHANGELOG.txt",
+             'wpforge bump lake_dusk 1.1.0 --note "slower water"')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("new_version", help="x.y.z")
     sp.add_argument("--note", help="changelog line")
-    sp = add("tex", cmd_tex, "Write a .tex texture from a PNG or an mp4 (video texture), or read a .tex header")
+    sp = add("tex", cmd_tex, "Write a .tex texture from a PNG or an mp4 (video texture), or read a .tex header",
+             'wpforge tex image noise.png materials/noise.tex --repeat')
     sp.add_argument("action", choices=["image", "video", "info"], help="image: PNG -> .tex; video: mp4 -> .tex; info: read a .tex")
     sp.add_argument("src", help="input PNG, mp4 or .tex")
     sp.add_argument("out", nargs="?", help="output .tex (image, video)")
     sp.add_argument("--size", help="video size WxH when ffprobe is not installed")
     sp.add_argument("--raw", action="store_true", help="image: store uncompressed RGBA (PNG only) instead of embedding the file")
     sp.add_argument("--repeat", action="store_true", help="image: tile the texture instead of clamping at its edges (noise, patterns)")
-    sp = add("package", cmd_package, "Zip runtime files only (no docs, state, cache, backups); reproducible bytes")
+    sp = add("package", cmd_package, "Zip runtime files only (no docs, state, cache, backups); reproducible bytes",
+             'wpforge package lake_dusk --exclude "art/*"')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("--out", help="output folder (default <project>/.wpforge/dist)")
     sp.add_argument("--exclude", action="append", metavar="GLOB", help="leave files out (e.g. art/*, *.psd); repeatable; wpforge.json \"exclude\" does the same for good")
@@ -558,16 +669,49 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _utf8_streams() -> None:
+    """JSON carries paths and titles in any script; a cp1252 console (Python before 3.15) would raise on them."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+        except (AttributeError, ValueError):
+            pass                                  # a replaced stream (tests, the doc generator)
+
+
+def _usage_report(argv: list[str], e: CliError) -> dict:
+    words = [w for w in argv if not w.startswith("-")]
+    cmd = words[0] if words else None
+    if cmd not in EXAMPLES:
+        return {"command": cmd, "error": f"unknown command '{cmd}'" if cmd else str(e), **_nearest(cmd or "", list(EXAMPLES)),
+                "next": "wpforge capabilities --brief lists every command; wpforge plan \"<request>\" picks the route"}
+    return {"command": cmd, "error": str(e), **e.extra, "example": EXAMPLES[cmd], "help": f"wpforge capabilities {cmd}"}
+
+
 def main(argv: list[str] | None = None) -> int:
+    _utf8_streams()
+    argv = list(sys.argv[1:] if argv is None else argv)
     parser = build_parser()
     try:
         a = parser.parse_args(argv)
-    except SystemExit as e:
-        return int(e.code or 0) if e.code in (0, None) else EXIT_USAGE
+    except SystemExit as e:                       # --help and --version print and leave
+        return int(e.code or 0)
+    except CliError as e:
+        return emit(_usage_report(argv, e), EXIT_USAGE)
     if not getattr(a, "fn", None):
         parser.print_help()
         return EXIT_USAGE
     try:
         return a.fn(a)
-    except Exception as e:  # last-resort: still emit JSON so an agent can parse the failure
-        return emit({"command": a.cmd, "error": f"{type(e).__name__}: {e}"}, EXIT_FAIL)
+    except CliError as e:
+        rep = {"command": a.cmd, "error": str(e), **e.extra}
+        if e.code == EXIT_USAGE:
+            rep.setdefault("example", EXAMPLES.get(a.cmd))
+        return emit(rep, e.code)
+    except FileNotFoundError as e:                # a path the caller gave does not exist
+        return emit({"command": a.cmd, "error": describe(e), "example": EXAMPLES.get(a.cmd)}, EXIT_USAGE)
+    except Exception as e:  # last resort: still JSON, and enough to find the line without a rerun
+        import traceback
+        tb = traceback.extract_tb(e.__traceback__)[-1]
+        return emit({"command": a.cmd, "error": f"{type(e).__name__}: {describe(e)}",
+                     "where": f"{Path(tb.filename).name}:{tb.lineno} in {tb.name}",
+                     "report": "unexpected: this is a forge defect, not a usage error"}, EXIT_FAIL)

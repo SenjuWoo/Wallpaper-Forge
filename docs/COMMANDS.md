@@ -2,19 +2,43 @@
 
 Generated from the live parser by `python tools/gen_docs.py`; do not edit by hand.
 
-Every command prints one JSON object. Exit codes: `0` ok, `1` check failed, `2` usage, `3` environment (WE missing).
+Every command prints one JSON object on stdout; stderr stays empty. Exit codes: `0` ok, `1` check failed, `2` usage, `3` environment (WE missing).
+A usage error is JSON too: `error`, the command's `usage` and a working `example`.
 
 ## `wpforge doctor`
 
 Check forge health, WE discovery and capture tooling separately
 
+Example: `wpforge doctor`
+
 ## `wpforge capabilities`
 
 List commands and options (generated from this parser)
 
+Example: `wpforge capabilities --brief`
+
+| Argument | Required | Description |
+|---|---|---|
+| `name` | no | one command: its options and an example |
+| `--brief` | no | names and one line each (a tenth of the full listing) |
+
+## `wpforge verify`
+
+Run every check and end with a `failures` list: the forge itself, or one project
+
+Example: `wpforge verify --quick`
+
+| Argument | Required | Description |
+|---|---|---|
+| `project` | no | project folder or name (default: verify the forge itself) |
+| `--quick` | no | offline checks only, about a second: no test suite, no rendering |
+| `--sweep` | no | also gate the whole animation cycle (adds about a minute per scene) |
+
 ## `wpforge plan`
 
 Route a wallpaper request: steps, verified facts, what to avoid
+
+Example: `wpforge plan "make my picture of a lake at dusk come alive"`
 
 | Argument | Required | Description |
 |---|---|---|
@@ -24,6 +48,8 @@ Route a wallpaper request: steps, verified facts, what to avoid
 
 Query verified Wallpaper Engine facts (with provenance)
 
+Example: `wpforge facts scenescript`
+
 | Argument | Required | Description |
 |---|---|---|
 | `query` | no | substring to filter by id or text |
@@ -32,9 +58,13 @@ Query verified Wallpaper Engine facts (with provenance)
 
 List project templates
 
+Example: `wpforge templates`
+
 ## `wpforge template-check`
 
 Check templates: shader lint and property/material-key consistency
+
+Example: `wpforge template-check oled-aurora`
 
 | Argument | Required | Description |
 |---|---|---|
@@ -43,6 +73,8 @@ Check templates: shader lint and property/material-key consistency
 ## `wpforge new`
 
 Create a scene project from a template (in WE myprojects, or --into a folder)
+
+Example: `wpforge new lake_dusk --image lake.png`
 
 | Argument | Required | Description |
 |---|---|---|
@@ -62,6 +94,8 @@ Create a scene project from a template (in WE myprojects, or --into a folder)
 
 Structural validation (files, effects, bindings, shader lint, OLED scene settings)
 
+Example: `wpforge validate lake_dusk`
+
 | Argument | Required | Description |
 |---|---|---|
 | `project` | yes | project folder or name under myprojects |
@@ -72,6 +106,8 @@ Structural validation (files, effects, bindings, shader lint, OLED scene setting
 
 Lint one fragment shader against WE's dialect
 
+Example: `wpforge lint lake_dusk/shaders/effects/glow.frag`
+
 | Argument | Required | Description |
 |---|---|---|
 | `frag` | yes | .frag file |
@@ -79,6 +115,8 @@ Lint one fragment shader against WE's dialect
 ## `wpforge capture`
 
 Render in a WE pop-out window, grab PNG frames, run the OLED gate (desktop untouched)
+
+Example: `wpforge capture lake_dusk --preview`
 
 | Argument | Required | Description |
 |---|---|---|
@@ -100,6 +138,8 @@ Render in a WE pop-out window, grab PNG frames, run the OLED gate (desktop untou
 
 Gate the whole animation cycle: temp copy with a shortened PERIOD, frames across one cycle
 
+Example: `wpforge sweep lake_dusk --frames 16`
+
 | Argument | Required | Description |
 |---|---|---|
 | `project` | yes | project folder or name |
@@ -118,6 +158,8 @@ Gate the whole animation cycle: temp copy with a shortened PERIOD, frames across
 
 Re-run the gate on a saved capture.json
 
+Example: `wpforge oled-check lake_dusk/.wpforge/captures/20260101-120000/capture.json`
+
 | Argument | Required | Description |
 |---|---|---|
 | `capture_json` | yes | path to capture.json |
@@ -126,6 +168,8 @@ Re-run the gate on a saved capture.json
 ## `wpforge apply`
 
 Set the project as the desktop wallpaper (explicit; changes the user's wallpaper)
+
+Example: `wpforge apply lake_dusk --monitor 0`
 
 | Argument | Required | Description |
 |---|---|---|
@@ -136,6 +180,8 @@ Set the project as the desktop wallpaper (explicit; changes the user's wallpaper
 
 Validate, snapshot runtime files as last known good, set VERSION, prepend CHANGELOG.txt
 
+Example: `wpforge bump lake_dusk 1.1.0 --note "slower water"`
+
 | Argument | Required | Description |
 |---|---|---|
 | `project` | yes | project folder or name |
@@ -145,6 +191,8 @@ Validate, snapshot runtime files as last known good, set VERSION, prepend CHANGE
 ## `wpforge tex`
 
 Write a .tex texture from a PNG or an mp4 (video texture), or read a .tex header
+
+Example: `wpforge tex image noise.png materials/noise.tex --repeat`
 
 | Argument | Required | Description |
 |---|---|---|
@@ -159,6 +207,8 @@ Write a .tex texture from a PNG or an mp4 (video texture), or read a .tex header
 
 Zip runtime files only (no docs, state, cache, backups); reproducible bytes
 
+Example: `wpforge package lake_dusk --exclude "art/*"`
+
 | Argument | Required | Description |
 |---|---|---|
 | `project` | yes | project folder or name |
@@ -169,6 +219,8 @@ Zip runtime files only (no docs, state, cache, backups); reproducible bytes
 
 List the stock effects of the installed Wallpaper Engine, or one effect's values, mask and textures
 
+Example: `wpforge effects waterwaves`
+
 | Argument | Required | Description |
 |---|---|---|
 | `name` | no | effect name, e.g. waterwaves |
@@ -176,6 +228,8 @@ List the stock effects of the installed Wallpaper Engine, or one effect's values
 ## `wpforge particles`
 
 List the stock particle presets, or one preset's numbers
+
+Example: `wpforge particles fog1`
 
 | Argument | Required | Description |
 |---|---|---|
@@ -185,6 +239,8 @@ List the stock particle presets, or one preset's numbers
 
 Tuned recipes: which effect or preset brings which part of a picture to life, with values
 
+Example: `wpforge recipes hair-sway`
+
 | Argument | Required | Description |
 |---|---|---|
 | `id` | no | recipe id, e.g. hair-sway |
@@ -193,6 +249,8 @@ Tuned recipes: which effect or preset brings which part of a picture to life, wi
 
 List a scene's layers with their effects (back to front)
 
+Example: `wpforge layers lake_dusk`
+
 | Argument | Required | Description |
 |---|---|---|
 | `project` | yes | project folder or name |
@@ -200,6 +258,8 @@ List a scene's layers with their effects (back to front)
 ## `wpforge add-image`
 
 Import a PNG or JPEG as an image layer (on top of the existing layers)
+
+Example: `wpforge add-image lake_dusk moon.png --name moon --x 1500 --y 240 --blend add`
 
 | Argument | Required | Description |
 |---|---|---|
@@ -218,6 +278,8 @@ Import a PNG or JPEG as an image layer (on top of the existing layers)
 
 Add a stock effect (or a recipe) to a layer, limited by a mask
 
+Example: `wpforge add-effect lake_dusk picture water-ripple --mask masks/water`
+
 | Argument | Required | Description |
 |---|---|---|
 | `project` | yes | project folder or name |
@@ -232,6 +294,8 @@ Add a stock effect (or a recipe) to a layer, limited by a mask
 ## `wpforge add-particles`
 
 Add a stock particle preset (or a recipe) at a position
+
+Example: `wpforge add-particles lake_dusk fireflies --x 960 --y 700`
 
 | Argument | Required | Description |
 |---|---|---|
@@ -249,6 +313,8 @@ Add a stock particle preset (or a recipe) at a position
 
 SceneScript library: ready scripts for motion, cursor and click reactions, music, clock and small games
 
+Example: `wpforge scripts cursor-follow`
+
 | Argument | Required | Description |
 |---|---|---|
 | `id` | no | script id, e.g. cursor-follow (prints options and source) |
@@ -256,6 +322,8 @@ SceneScript library: ready scripts for motion, cursor and click reactions, music
 ## `wpforge add-script`
 
 Bind a script to a layer property or an effect value (library id or your own .js)
+
+Example: `wpforge add-script lake_dusk moon origin bob`
 
 | Argument | Required | Description |
 |---|---|---|
@@ -269,6 +337,8 @@ Bind a script to a layer property or an effect value (library id or your own .js
 ## `wpforge add-text`
 
 Add a text layer (titles, clock, date, score)
+
+Example: `wpforge add-text lake_dusk "12:34" --x 960 --y 120 --size 48`
 
 | Argument | Required | Description |
 |---|---|---|
@@ -288,6 +358,8 @@ Add a text layer (titles, clock, date, score)
 
 Add a sound layer (ambience or music loop, or random one-shots)
 
+Example: `wpforge add-sound lake_dusk crickets.ogg --volume 0.3`
+
 | Argument | Required | Description |
 |---|---|---|
 | `project` | yes | project folder or name |
@@ -299,6 +371,8 @@ Add a sound layer (ambience or music loop, or random one-shots)
 ## `wpforge add-property`
 
 Add a user setting (checkbox, slider, colour, list, text) and tie it to layers, effects or script options
+
+Example: `wpforge add-property lake_dusk show_clock --label "Clock" --bind text.visible`
 
 | Argument | Required | Description |
 |---|---|---|
@@ -317,6 +391,8 @@ Add a user setting (checkbox, slider, colour, list, text) and tie it to layers, 
 
 Make an effect mask from shapes (0..1 coordinates of the layer image) or from a PNG; writes an overlay to look at
 
+Example: `wpforge mask lake_dusk water --shapes @water.json`
+
 | Argument | Required | Description |
 |---|---|---|
 | `project` | yes | project folder or name |
@@ -331,6 +407,8 @@ Make an effect mask from shapes (0..1 coordinates of the layer image) or from a 
 
 Draw a labelled 0..1 coordinate grid over an image so regions can be written down as mask shapes
 
+Example: `wpforge grid lake_dusk`
+
 | Argument | Required | Description |
 |---|---|---|
 | `image` | yes | image file, or a project (then --layer picks the layer) |
@@ -341,6 +419,8 @@ Draw a labelled 0..1 coordinate grid over an image so regions can be written dow
 ## `wpforge set-layer`
 
 Move, scale, fade, rename or reorder a layer
+
+Example: `wpforge set-layer lake_dusk picture --scale-by 1.04`
 
 | Argument | Required | Description |
 |---|---|---|
@@ -361,6 +441,8 @@ Move, scale, fade, rename or reorder a layer
 
 Add a generated soft glow layer (lamp halo, sun patch, cursor light); needs no art
 
+Example: `wpforge add-light lake_dusk --name glow --x 1500 --y 240 --size 700`
+
 | Argument | Required | Description |
 |---|---|---|
 | `project` | yes | project folder or name |
@@ -376,6 +458,8 @@ Add a generated soft glow layer (lamp halo, sun patch, cursor light); needs no a
 
 Lift an object out of a picture layer onto its own layer, in place, so it can move or be clicked
 
+Example: `wpforge cut lake_dusk boat --shapes @boat.json --fill`
+
 | Argument | Required | Description |
 |---|---|---|
 | `project` | yes | project folder or name |
@@ -389,6 +473,8 @@ Lift an object out of a picture layer onto its own layer, in place, so it can mo
 
 Remove a layer, or one effect of a layer
 
+Example: `wpforge remove lake_dusk picture --effect 12`
+
 | Argument | Required | Description |
 |---|---|---|
 | `project` | yes | project folder or name |
@@ -399,6 +485,8 @@ Remove a layer, or one effect of a layer
 
 Set scene options: bloom, hdr, cameraparallax, camerashake and their amounts
 
+Example: `wpforge scene-set lake_dusk bloom=true bloomstrength=1.2`
+
 | Argument | Required | Description |
 |---|---|---|
 | `project` | yes | project folder or name |
@@ -408,6 +496,8 @@ Set scene options: bloom, hdr, cameraparallax, camerashake and their amounts
 
 Extract a scene.pkg
 
+Example: `wpforge unpack scene.pkg unpacked`
+
 | Argument | Required | Description |
 |---|---|---|
 | `pkg` | yes | scene.pkg |
@@ -416,6 +506,8 @@ Extract a scene.pkg
 ## `wpforge study`
 
 Take a scene apart to learn from it: layers, effects with values and masks, particles, scripts, textures
+
+Example: `wpforge study 1234567890 --textures`
 
 | Argument | Required | Description |
 |---|---|---|
@@ -427,6 +519,8 @@ Take a scene apart to learn from it: layers, effects with values and masks, part
 ## `wpforge review`
 
 Judge a scene against what strong Workshop scenes are made of; returns a level and a to-do list
+
+Example: `wpforge review lake_dusk`
 
 | Argument | Required | Description |
 |---|---|---|

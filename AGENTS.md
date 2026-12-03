@@ -9,7 +9,8 @@ Python standard library only. The checkout is the install (`wpforge.cmd`).
 1. `wpforge doctor` - forge health, WE discovery and capture tooling, reported separately (exit 0 / 1 / 3).
 2. `wpforge plan "<request>"` - route, steps, verified facts, what to avoid, and the path of the playbook.
 3. `docs/PLAYBOOK.md` - the craft: what strong scenes are made of and how to build each part. Read it once.
-4. `wpforge capabilities` - commands and options, generated from the parser. `wpforge facts [query]` - verified WE
+4. `wpforge capabilities --brief` - every command with an example; `capabilities <command>` - one command's options
+   (the full listing is 34 KB: ask for it only when you need all of it). `wpforge facts [query]` - verified WE
    file-format and engine facts with provenance.
 
 ## The loops
@@ -38,7 +39,10 @@ layers, effects, particles, scripts, text, sound, user properties, layout, light
 overlay and cut pictures -
 `validate.py` structural checks - `capture.py` pop-out render, PrintWindow, C# pixel stats, contact sheet, motion map,
 log attribution - `oled.py` metrics and both gates - `review.py` level and to-do list - `study.py` scene summaries -
-`cli.py` core commands, `cli_scene.py` scene commands (JSON out, exit codes 0 ok / 1 fail / 2 usage / 3 environment).
+`cli.py` core commands, `cli_scene.py` scene commands (JSON out, exit codes 0 ok / 1 fail / 2 usage / 3 environment) -
+`core.py` exit codes, `CliError`, lazy module loading, the one PowerShell runner - `verify.py` every check behind
+`wpforge verify` and `doctor` - `docgen.py` the command reference. Modules load when a command needs them: keep new
+imports inside the function or behind `core.lazy`.
 
 ## Boundaries
 - WE install, `assets/`, Workshop content and other users' projects are read-only inputs.
@@ -47,9 +51,14 @@ log attribution - `oled.py` metrics and both gates - `review.py` level and to-do
   Workshop is done by the user in the WE editor.
 - Writes go to the target project only; overwriting a project with layers needs `--force` and keeps a backup in `.wpforge/`.
 - Gates and `review` ask for evidence; they never forbid a method. Out-of-range values warn and are written.
+- `capture` sends its window behind the others and returns the keyboard; it holds the machine `screen` lock while it
+  renders when the lock tool is found (`WPFORGE_LOCK_TOOL`, else the AI bundle) and runs without it otherwise.
+- Only `<project>/.wpforge` is pruned (current + previous release, zip and backup; five captures), never
+  `backup-textures`, never anything Git tracks.
+- stdout is one JSON object, stderr is empty on success. A new failure path raises `CliError(message, code, fix=...)`.
 
 ## Evidence tiers (report each separately)
-1. structural: `validate` / `template-check` / tests (`python tests/run_tests.py`)
+1. structural: `validate` / `template-check` / tests (`python -I tests/run_tests.py`) - all of it: `wpforge verify --quick`
 2. compile + render: `capture` (WE compiles shaders and runs scripts; errors from `log.txt` fail the command)
 3. gate: `oled` (true black, APL, motion, static bright area) or `scene` (rendered, alive) inside `capture` / `sweep`
 4. parts present: `review` (masked motions, each mask's region measured against the capture, air, light, depth or
@@ -58,8 +67,9 @@ log attribution - `oled.py` metrics and both gates - `review.py` level and to-do
    behaviour, multi-monitor, performance over hours. Say so.
 
 ## Gate before calling a change done
-`python tests/run_tests.py` and `wpforge template-check`; for a template or shader change also a live `wpforge capture`
-and `wpforge sweep` of a scaffolded project; for a scene-authoring, recipe or script change a live capture of a project
+`wpforge verify` (payload, version mirrors, command reference, recipes against the engine, templates, the test suite,
+and a live render of every template; it ends with a `failures` list - empty means pass). For a template or shader change
+also `wpforge sweep` of a scaffolded project; for a scene-authoring, recipe or script change a live capture of a project
 that uses it. Look at the contact sheet.
 
 Read `FIELD-REPORTS.md` first if it exists: entries are defects other sessions hit.

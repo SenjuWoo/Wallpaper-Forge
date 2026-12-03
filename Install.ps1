@@ -7,6 +7,7 @@ param(
 # Wallpaper Forge install: the checkout is the install (standard library only, no venv).
 # 1) run the offline tests  2) copy the skill into existing agent skill folders (old copy backed up)
 # 3) put `wpforge` on PATH through the AI bundle's app_paths.py when present, else add this folder to the user PATH.
+# 4) run `wpforge doctor` from this checkout and print its verdict.
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 if (-not $root) { $root = (Get-Location).Path }
@@ -48,7 +49,10 @@ if (-not $NoAgentIntegration) {
   foreach ($t in $skillTargets) {
     $dst = Join-Path $t 'wallpaper-forge'
     if (Test-Path $dst) {
-      $bak = Join-Path $env:TEMP ('wpforge-skill-backup-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+      # one rollback copy per agent folder, replaced on every install: backups never pile up
+      $bak = Join-Path $env:TEMP ('wpforge-skill-backup-' + (Split-Path (Split-Path $t -Parent) -Leaf).TrimStart('.'))
+      if (Test-Path $bak) { Remove-Item -Recurse -Force $bak }
+      Get-ChildItem $env:TEMP -Directory -Filter 'wpforge-skill-backup-2*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
       Copy-Item -Recurse -Force $dst $bak
       Remove-Item -Recurse -Force $dst
     }
@@ -61,10 +65,20 @@ if ($bundle) {
   & $py.Source -I (Join-Path $bundle 'TOOLS\app_paths.py') --fix --search-root (Split-Path $root -Parent)
   if ($LASTEXITCODE -ne 0) { Write-Warning 'app_paths.py --fix reported a problem; wpforge.cmd in this folder still works' }
 } else {
-  $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-  if ($userPath -notlike "*$root*") {
-    [Environment]::SetEnvironmentVariable('Path', ($userPath.TrimEnd(';') + ';' + $root), 'User')
+  # The stored value is read as written (%VARS% not expanded) and written back with its own registry type, so other
+  # entries keep their variables; nothing is written when this folder is already listed.
+  $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+  $userPath = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+  $kind = if ($userPath) { $key.GetValueKind('Path') } else { [Microsoft.Win32.RegistryValueKind]::ExpandString }
+  $have = $userPath -split ';' | Where-Object { $_ -and ([Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') -ieq $root.TrimEnd('\')) }
+  if (-not $have) {
+    $key.SetValue('Path', (($userPath.TrimEnd(';') + ';' + $root).TrimStart(';')), $kind)
+    [Environment]::SetEnvironmentVariable('WPFORGE_PATH_SIGNAL', $null, 'User')   # tells open programs the environment changed
     Write-Host "added $root to the user PATH (open a new shell)"
   }
+  $key.Close()
 }
-Write-Host 'done. In a new shell: wpforge doctor'
+& (Join-Path $root 'wpforge.cmd') doctor | Out-Null
+$verdict = @{ 0 = 'ok'; 1 = 'forge check failed'; 3 = 'forge ok, Wallpaper Engine or capture tooling missing' }[$LASTEXITCODE]
+Write-Host "wpforge doctor: $verdict (exit $LASTEXITCODE). Details: wpforge doctor"
+Write-Host 'done. wpforge is on PATH in a new shell.'

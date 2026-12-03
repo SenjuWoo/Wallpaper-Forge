@@ -6,7 +6,17 @@ $root = $PSScriptRoot
 foreach ($t in @((Join-Path $env:USERPROFILE '.claude\skills\wallpaper-forge'), (Join-Path $env:USERPROFILE '.agents\skills\wallpaper-forge'))) {
   if (Test-Path $t) { Remove-Item -Recurse -Force $t; Write-Host "removed $t" }
 }
-$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-$parts = $userPath -split ';' | Where-Object { $_ -and ($_.TrimEnd('\') -ne $root.TrimEnd('\')) }
-[Environment]::SetEnvironmentVariable('Path', ($parts -join ';'), 'User')
+# Read as stored (%VARS% not expanded), written back with the same registry type and only when this folder was listed.
+$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+$userPath = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+if ($userPath) {
+  $parts = @($userPath -split ';' | Where-Object { $_ })
+  $keep = @($parts | Where-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') -ine $root.TrimEnd('\') })
+  if ($keep.Count -ne $parts.Count) {
+    $key.SetValue('Path', ($keep -join ';'), $key.GetValueKind('Path'))
+    [Environment]::SetEnvironmentVariable('WPFORGE_PATH_SIGNAL', $null, 'User')   # tells open programs the environment changed
+    Write-Host "removed $root from the user PATH"
+  }
+}
+$key.Close()
 Write-Host 'done. A bundle shim (if any) is removed by: python <bundle>\TOOLS\app_paths.py --fix --prune-dead'

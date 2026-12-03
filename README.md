@@ -58,13 +58,13 @@ Requirements: Windows 10/11, Python 3.10+ and Wallpaper Engine (Steam) for `capt
 No Python packages.
 
 1. Download `wallpaper-forge-v<version>.zip` from [Releases](https://github.com/SenjuWoo/Wallpaper-Forge/releases)
-   and check it against `SHA256SUMS`, or `git clone https://github.com/SenjuWoo/Wallpaper-Forge`.
+   and check it against `SHA256SUMS` (`MANIFEST.json` lists every file inside with its hash), or `git clone https://github.com/SenjuWoo/Wallpaper-Forge`.
 2. In the folder, run:
    ```powershell
    .\Install.ps1
    ```
-   It runs the test suite, installs the agent skill into existing `~/.claude/skills` and `~/.agents/skills` folders and
-   puts `wpforge` on your PATH. `wpforge.cmd` in the folder also works without installing.
+   It runs the test suite, installs the agent skill into existing `~/.claude/skills` and `~/.agents/skills` folders,
+   puts `wpforge` on your PATH and prints the `doctor` verdict. `wpforge.cmd` in the folder also works without installing.
 3. Open a new terminal: `wpforge doctor`.
 
 ## A two-minute tour
@@ -118,7 +118,8 @@ Thresholds and their reasons live in [`data/oled-rules.json`](data/oled-rules.js
 | Command | What it does |
 |---|---|
 | `doctor` | Forge health, Wallpaper Engine discovery, capture tooling - separate verdicts |
-| `capabilities` | Every command and option, generated from the parser |
+| `verify [project] [--quick]` | Every check in one run, ending with a `failures` list; `--quick` is offline and takes half a second |
+| `capabilities [command] [--brief]` | Every command and option with a working example, generated from the parser |
 | `plan "<request>"` | Route a request: steps, facts, what to avoid |
 | `facts [query]` | Verified Wallpaper Engine facts with their source |
 | `templates`, `template-check` | List templates; check shader lint and control wiring |
@@ -166,12 +167,13 @@ Full reference with every option: [docs/COMMANDS.md](docs/COMMANDS.md). Exit cod
 
 [AGENTS.md](AGENTS.md) is the runbook and `skills/wallpaper-forge/SKILL.md` the skill `Install.ps1` installs.
 Start every task with `wpforge doctor` and `wpforge plan "<request>"`, read [docs/PLAYBOOK.md](docs/PLAYBOOK.md) once,
-and report evidence in tiers: structural (`validate`), render (`capture`), gate, parts present (`review`). Long-run
+and report evidence in tiers: structural (`validate`), render (`capture`), gate, parts present (`review`);
+`wpforge verify <project>` runs them in one go. Long-run
 desktop behaviour and cursor or audio reactions are not proven by any of them.
 
 ## Status
 
-0.4.0: image scenes from a still picture, masks, stock effects and particles, SceneScript interaction, text and sound
+0.5.0: image scenes from a still picture, masks, stock effects and particles, SceneScript interaction, text and sound
 layers, user settings, scene review and study, next to the procedural shader templates. Web and video wallpapers are
 validated, captured, versioned and packaged but not authored. Not yet: writing puppet-warp rigs (bones, `.mdl`),
 automatic segmentation or depth estimation (bring a mask or depth PNG from any tool), 3D model layers.

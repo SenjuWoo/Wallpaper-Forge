@@ -37,8 +37,17 @@ def _pow2(n: int) -> int:
 
 
 def read_png(path: Path) -> tuple[int, int, bytes]:
-    """Decode an 8-bit, non-interlaced PNG (gray, gray+alpha, RGB, RGBA, palette) to RGBA bytes. Stdlib only."""
-    b = Path(path).read_bytes()
+    """Decode an 8-bit, non-interlaced PNG (gray, gray+alpha, RGB, RGBA, palette) to RGBA bytes. Stdlib only.
+    A damaged or truncated file raises ValueError naming the file, never a bare struct/zlib/index error."""
+    try:
+        return _read_png(Path(path).read_bytes())
+    except ValueError as e:
+        raise ValueError(f"{path}: {e}") from None
+    except (struct.error, zlib.error, KeyError, IndexError, TypeError) as e:
+        raise ValueError(f"{path}: damaged or truncated PNG ({type(e).__name__}: {e})") from None
+
+
+def _read_png(b: bytes) -> tuple[int, int, bytes]:
     if b[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("not a PNG")
     pos, idat, plte, trns = 8, [], None, None
@@ -123,11 +132,29 @@ FIF = {"png": 13, "jpg": 2, "tga": 17}
 FLAG_CLAMP = 2        # TEXI flags bit 1: clamp uvs at the edge. 0 = repeat (tiling noise and normal maps use 0)
 
 
+def _sized(kind: str, w: int, h: int) -> tuple[str, int, int]:
+    if not (0 < w <= 65535 and 0 < h <= 65535):          # far above the engine's own limit: this catches a damaged header
+        raise ValueError(f"damaged {kind.upper()} header (size {w}x{h})")
+    return kind, w, h
+
+
+def picture(path) -> tuple[bytes, str, int, int]:
+    """(file bytes, kind, width, height) of a PNG or JPEG on disk; a file that is neither, or a damaged one, raises
+    ValueError naming the file."""
+    data = Path(path).read_bytes()
+    try:
+        return (data, *image_size(data))
+    except (ValueError, struct.error, IndexError) as e:
+        raise ValueError(f"{path}: {e}") from None
+
+
 def image_size(data: bytes) -> tuple[str, int, int]:
     """(kind, width, height) of a PNG or JPEG file without decoding it."""
     if data[:8] == b"\x89PNG\r\n\x1a\n":
+        if len(data) < 24:
+            raise ValueError("truncated PNG (no header)")
         w, h = struct.unpack(">II", data[16:24])
-        return "png", w, h
+        return _sized("png", w, h)
     if data[:2] == b"\xff\xd8":
         i = 2
         while i + 9 < len(data):
@@ -141,7 +168,7 @@ def image_size(data: bytes) -> tuple[str, int, int]:
             n = struct.unpack(">H", data[i + 2:i + 4])[0]
             if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):
                 h, w = struct.unpack(">HH", data[i + 5:i + 9])
-                return "jpg", w, h
+                return _sized("jpg", w, h)
             i += 2 + n
         raise ValueError("JPEG without a frame header")
     raise ValueError("not a PNG or JPEG (convert it first, e.g. `magick in.webp out.png`)")
@@ -178,8 +205,26 @@ def video_tex(mp4: bytes, w: int, h: int) -> tuple[bytes, dict]:
     return head + mp4, {"kind": "video", "size": [w, h], "mp4_bytes": len(mp4)}
 
 
+EMBEDDED_DATA = 91        # offset of the stored PNG, JPEG or mp4 in a TEXB0004 texture
+
+
+def embedded_file(data: bytes) -> tuple[str, bytes] | None:
+    """('png' | 'jpg', file bytes) when the texture stores a picture file as it is, else None."""
+    if info(data).get("kind") != "embedded":
+        return None
+    body = data[EMBEDDED_DATA:]
+    return ("png" if body[:4] == b"\x89PNG" else "jpg"), body
+
+
 def info(data: bytes) -> dict:
-    """Parse a .tex header (the layouts above; other variants are reported as unknown)."""
+    """Parse a .tex header (the layouts above; other variants are reported as unknown, and so is a truncated file)."""
+    try:
+        return _info(data)
+    except struct.error:
+        return {"kind": "unknown", "error": f"truncated .tex ({len(data)} bytes)", "bytes": len(data)}
+
+
+def _info(data: bytes) -> dict:
     if data[:9] != MAGIC_V or data[9:18] != MAGIC_I:
         return {"kind": "unknown", "error": "missing TEXV0005/TEXI0001 header"}
     fmt, flags, tw, th, iw, ih = struct.unpack_from("<6i", data, 18)
@@ -187,14 +232,14 @@ def info(data: bytes) -> dict:
     r = {"format": fmt, "flags": flags, "texture": [tw, th], "image": [iw, ih], "block": block, "bytes": len(data)}
     if flags & FLAG_VIDEO and block == "TEXB0004":
         n = struct.unpack_from("<i", data, 87)[0]
-        r.update(kind="video", mp4_bytes=n, complete=len(data) == 91 + n, mp4_ok=data[95:99] == b"ftyp")
+        r.update(kind="video", mp4_bytes=n, complete=len(data) == EMBEDDED_DATA + n, mp4_ok=data[95:99] == b"ftyp")
     elif block == "TEXB0004" and struct.unpack_from("<i", data, 59)[0] != -1:
         fif, _, mips, w, h, _, _, size = struct.unpack_from("<8i", data, 59)
         r.update(kind="embedded", file={v: k for k, v in FIF.items()}.get(fif, f"fif{fif}"), mips=mips, mip0=[w, h],
-                 data_bytes=size, complete=len(data) >= 91 + size)
+                 data_bytes=size, complete=len(data) >= EMBEDDED_DATA + size)
     elif block == "TEXB0004":
         _, _, mips, w, h, lz4, raw, size = struct.unpack_from("<8i", data, 59)
-        r.update(kind="image", mips=mips, mip0=[w, h], lz4=bool(lz4), data_bytes=size, complete=len(data) >= 91 + size)
+        r.update(kind="image", mips=mips, mip0=[w, h], lz4=bool(lz4), data_bytes=size, complete=len(data) >= EMBEDDED_DATA + size)
     elif block == "TEXB0002":
         cnt, mips, w, h, lz4, raw, size = struct.unpack_from("<7i", data, 55)
         r.update(kind="image", images=cnt, mips=mips, mip0=[w, h], lz4=bool(lz4), data_bytes=size,

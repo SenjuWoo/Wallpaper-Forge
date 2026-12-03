@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import json
-import tempfile
 from pathlib import Path
 
-from . import assets as A, imaging, mask as M, project as P, review as R, scene as S, tex, we
+from . import project as P
+from .core import EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_ENV, CliError, describe, lazy
 
-EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_ENV = 0, 1, 2, 3
+A, imaging, M, R, S, tex, we = (lazy(n) for n in ("assets", "imaging", "mask", "review", "scene", "tex", "we"))
+
 DATA = Path(__file__).resolve().parents[2] / "data"
 
 
@@ -46,19 +47,14 @@ def _assets(emit, command: str):
 
 def layer_source(project: Path, layer: dict, out_dir: Path) -> Path | None:
     """The picture behind an image layer, written back out of its embedded .tex so it can be looked at."""
-    try:
-        model = A.read_json(project / layer["image"])
-        name = A.read_json(project / model["material"])["passes"][0]["textures"][0]
-        data = (project / "materials" / f"{name}.tex").read_bytes()
-        if tex.info(data).get("kind") != "embedded":
-            return None
-        body = data[91:]
-        out = out_dir / (S.slug(str(layer.get("name"))) + (".png" if body[:4] == b"\x89PNG" else ".jpg"))
-        out_dir.mkdir(parents=True, exist_ok=True)
-        out.write_bytes(body)
-        return out
-    except (OSError, ValueError, KeyError, IndexError, TypeError):
+    pic = S.layer_picture(project, layer)
+    if not pic:
         return None
+    _, ext, body = pic
+    out = out_dir / f"{S.slug(str(layer.get('name')))}.{ext}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(body)
+    return out
 
 
 def register(add, emit, project_of) -> None:
@@ -66,9 +62,10 @@ def register(add, emit, project_of) -> None:
         def run(a):
             try:
                 return fn(a)
-            except (ValueError, KeyError, FileNotFoundError) as e:
-                msg = e.args[0] if isinstance(e, KeyError) and e.args else str(e)
-                return emit({"command": command, "error": str(msg)}, EXIT_FAIL)
+            except (ValueError, KeyError, RuntimeError) as e:      # a wrong value or name: the message says which
+                if isinstance(e, CliError):
+                    raise
+                return emit({"command": command, "error": describe(e)}, EXIT_FAIL)
         return run
 
     # ------------------------------------------------------------ catalogs
@@ -303,8 +300,7 @@ def register(add, emit, project_of) -> None:
         stem = S.slug(a.name)
         out: dict = {"command": "mask", "project": str(proj)}
         if a.image:
-            data = Path(a.image).read_bytes()
-            kind, w, h = tex.image_size(data)
+            data, kind, w, h = tex.picture(a.image)
             ref = S.write_mask(proj, a.name, w, h, png=data)
             out.update(mask=ref, size=[w, h], source=f"{kind} file stored as-is: its RED channel is the mask (white = full effect)")
             preview = Path(a.image)
@@ -354,6 +350,7 @@ def register(add, emit, project_of) -> None:
             src = layer_source(proj, layer, proj / ".wpforge" / "masks" / "_layers")
             if not src:
                 return emit({"command": "grid", "error": "that layer's picture cannot be read back; pass the image file"}, EXIT_FAIL)
+        import tempfile
         home = project_of(a.image) / ".wpforge" if not Path(a.image).is_file() else Path(tempfile.gettempdir())
         out = Path(a.out) if a.out else home / f"grid-{src.stem}.jpg"
         r = imaging.grid(src, out, step=a.step)
@@ -375,6 +372,7 @@ def register(add, emit, project_of) -> None:
             if not ws or not ws.is_dir():
                 return emit({"command": "study", "error": f"not found: {a.source} (a scene.pkg, a project folder, or a Workshop id you are subscribed to)"}, EXIT_USAGE)
             src = ws
+        import tempfile
         out = Path(a.out) if a.out else Path(tempfile.gettempdir()) / "wpforge-study" / src.name
         r = study.study(src, out, textures=a.textures)
         full = out / "study.json"
@@ -394,15 +392,20 @@ def register(add, emit, project_of) -> None:
         r = R.review(proj, Path(inst.assets) if inst else None)
         return emit({"command": "review", "project": str(proj), **r}, EXIT_OK if r["level"] != "broken" else EXIT_FAIL)
 
-    sp = add("effects", guard("effects", cmd_effects), "List the stock effects of the installed Wallpaper Engine, or one effect's values, mask and textures")
+    sp = add("effects", guard("effects", cmd_effects), "List the stock effects of the installed Wallpaper Engine, or one effect's values, mask and textures",
+             'wpforge effects waterwaves')
     sp.add_argument("name", nargs="?", help="effect name, e.g. waterwaves")
-    sp = add("particles", guard("particles", cmd_particles), "List the stock particle presets, or one preset's numbers")
+    sp = add("particles", guard("particles", cmd_particles), "List the stock particle presets, or one preset's numbers",
+             'wpforge particles fog1')
     sp.add_argument("name", nargs="?", help="preset id, e.g. fog1")
-    sp = add("recipes", guard("recipes", cmd_recipes), "Tuned recipes: which effect or preset brings which part of a picture to life, with values")
+    sp = add("recipes", guard("recipes", cmd_recipes), "Tuned recipes: which effect or preset brings which part of a picture to life, with values",
+             'wpforge recipes hair-sway')
     sp.add_argument("id", nargs="?", help="recipe id, e.g. hair-sway")
-    sp = add("layers", guard("layers", cmd_layers), "List a scene's layers with their effects (back to front)")
+    sp = add("layers", guard("layers", cmd_layers), "List a scene's layers with their effects (back to front)",
+             'wpforge layers lake_dusk')
     sp.add_argument("project", help="project folder or name")
-    sp = add("add-image", guard("add-image", cmd_add_image), "Import a PNG or JPEG as an image layer (on top of the existing layers)")
+    sp = add("add-image", guard("add-image", cmd_add_image), "Import a PNG or JPEG as an image layer (on top of the existing layers)",
+             'wpforge add-image lake_dusk moon.png --name moon --x 1500 --y 240 --blend add')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("image", help="PNG or JPEG file")
     sp.add_argument("--name", help="layer name (default: the file name)")
@@ -413,7 +416,8 @@ def register(add, emit, project_of) -> None:
     sp.add_argument("--alpha", type=float, default=1.0, help="opacity 0..1")
     sp.add_argument("--blend", choices=["normal", "add"], default="normal", help="add = light layers (glows, rays) on top")
     sp.add_argument("--parallax", type=float, help="parallax depth (0 = fixed; larger moves more with the mouse)")
-    sp = add("add-effect", guard("add-effect", cmd_add_effect), "Add a stock effect (or a recipe) to a layer, limited by a mask")
+    sp = add("add-effect", guard("add-effect", cmd_add_effect), "Add a stock effect (or a recipe) to a layer, limited by a mask",
+             'wpforge add-effect lake_dusk picture water-ripple --mask masks/water')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("layer", help="layer name or id (see `wpforge layers`)")
     sp.add_argument("effect", help="stock effect name (see `wpforge effects`) or recipe id (see `wpforge recipes`)")
@@ -423,7 +427,8 @@ def register(add, emit, project_of) -> None:
     sp.add_argument("--flow", type=float, help="for effects that push along a flow map (shake, waterflow): direction in degrees "
                                                "(0 right, 90 up); the flow map is made from --mask")
     sp.add_argument("--combo", action="append", metavar="NAME=1", help="shader switch; repeatable")
-    sp = add("add-particles", guard("add-particles", cmd_add_particles), "Add a stock particle preset (or a recipe) at a position")
+    sp = add("add-particles", guard("add-particles", cmd_add_particles), "Add a stock particle preset (or a recipe) at a position",
+             'wpforge add-particles lake_dusk fireflies --x 960 --y 700')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("preset", help="preset id (see `wpforge particles`) or recipe id (see `wpforge recipes`)")
     sp.add_argument("--x", type=float, help="x in canvas pixels from the left (default: centre)")
@@ -433,16 +438,19 @@ def register(add, emit, project_of) -> None:
     sp.add_argument("--name", help="layer name")
     sp.add_argument("--angle", type=float, default=0.0, help="rotation in degrees")
     sp.add_argument("--parallax", type=float, help="parallax depth")
-    sp = add("scripts", guard("scripts", cmd_scripts), "SceneScript library: ready scripts for motion, cursor and click reactions, music, clock and small games")
+    sp = add("scripts", guard("scripts", cmd_scripts), "SceneScript library: ready scripts for motion, cursor and click reactions, music, clock and small games",
+             'wpforge scripts cursor-follow')
     sp.add_argument("id", nargs="?", help="script id, e.g. cursor-follow (prints options and source)")
-    sp = add("add-script", guard("add-script", cmd_add_script), "Bind a script to a layer property or an effect value (library id or your own .js)")
+    sp = add("add-script", guard("add-script", cmd_add_script), "Bind a script to a layer property or an effect value (library id or your own .js)",
+             'wpforge add-script lake_dusk moon origin bob')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("layer", help="layer name or id")
     sp.add_argument("property", help="origin, scale, angles, alpha, visible, color, text; a particle override (rate, count, ...); or an effect value with --effect")
     sp.add_argument("script", help="library id (see `wpforge scripts`) or a .js file")
     sp.add_argument("--set", action="append", metavar="option=value", help="script option; repeatable")
     sp.add_argument("--effect", type=int, help="effect id: bind to that effect's value instead of a layer property")
-    sp = add("add-text", guard("add-text", cmd_add_text), "Add a text layer (titles, clock, date, score)")
+    sp = add("add-text", guard("add-text", cmd_add_text), "Add a text layer (titles, clock, date, score)",
+             'wpforge add-text lake_dusk "12:34" --x 960 --y 120 --size 48')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("text", help="the text (\\n for a new line); a text script replaces it at run time")
     sp.add_argument("--x", type=float, help="centre x in canvas pixels from the left (default: centre)")
@@ -454,13 +462,15 @@ def register(add, emit, project_of) -> None:
     sp.add_argument("--align", choices=["left", "center", "right"], default="center", help="horizontal alignment")
     sp.add_argument("--name", help="layer name")
     sp.add_argument("--parallax", type=float, help="parallax depth")
-    sp = add("add-sound", guard("add-sound", cmd_add_sound), "Add a sound layer (ambience or music loop, or random one-shots)")
+    sp = add("add-sound", guard("add-sound", cmd_add_sound), "Add a sound layer (ambience or music loop, or random one-shots)",
+             'wpforge add-sound lake_dusk crickets.ogg --volume 0.3')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("sound", help="mp3, ogg, wav, flac or m4a file (copied into the project)")
     sp.add_argument("--volume", type=float, default=0.5, help="0..1 (default 0.5)")
     sp.add_argument("--mode", choices=["loop", "random", "single"], default="loop", help="playback mode (default loop)")
     sp.add_argument("--name", help="layer name")
-    sp = add("add-property", guard("add-property", cmd_add_property), "Add a user setting (checkbox, slider, colour, list, text) and tie it to layers, effects or script options")
+    sp = add("add-property", guard("add-property", cmd_add_property), "Add a user setting (checkbox, slider, colour, list, text) and tie it to layers, effects or script options",
+             'wpforge add-property lake_dusk show_clock --label "Clock" --bind text.visible')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("key", help="property key: lower-case letters, digits, _")
     sp.add_argument("--type", choices=["bool", "slider", "color", "combo", "text"], default="bool", help="default bool (a checkbox)")
@@ -471,7 +481,8 @@ def register(add, emit, project_of) -> None:
     sp.add_argument("--step", type=float, default=0.01, help="slider step")
     sp.add_argument("--option", action="append", metavar="label=value", help="combo entry; repeatable")
     sp.add_argument("--bind", action="append", metavar="TARGET", help="<layer>.<property> | <layer>.effect<id>[.<value>] | <layer>.script.<property>.<option> | <layer>.particle.<override>; repeatable")
-    sp = add("mask", guard("mask", cmd_mask), "Make an effect mask from shapes (0..1 coordinates of the layer image) or from a PNG; writes an overlay to look at")
+    sp = add("mask", guard("mask", cmd_mask), "Make an effect mask from shapes (0..1 coordinates of the layer image) or from a PNG; writes an overlay to look at",
+             'wpforge mask lake_dusk water --shapes @water.json')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("name", help="mask name, e.g. hair")
     sp.add_argument("--shapes", help="JSON list of shapes (ellipse, rect, polygon, gradient) or @file.json")
@@ -479,12 +490,14 @@ def register(add, emit, project_of) -> None:
     sp.add_argument("--layer", help="layer the mask is for (default: the first image layer)")
     sp.add_argument("--size", type=int, default=512, help="long side of the mask in pixels (default 512; masks are soft)")
     sp.add_argument("--flow", type=float, help="make a flow map instead: direction in degrees (0 right, 90 up) for waterflow, shake, fire")
-    sp = add("grid", guard("grid", cmd_grid), "Draw a labelled 0..1 coordinate grid over an image so regions can be written down as mask shapes")
+    sp = add("grid", guard("grid", cmd_grid), "Draw a labelled 0..1 coordinate grid over an image so regions can be written down as mask shapes",
+             'wpforge grid lake_dusk')
     sp.add_argument("image", help="image file, or a project (then --layer picks the layer)")
     sp.add_argument("--layer", help="layer name when the first argument is a project")
     sp.add_argument("--out", help="output JPEG (default: temp folder)")
     sp.add_argument("--step", type=float, default=0.1, help="grid spacing (default 0.1)")
-    sp = add("set-layer", guard("set-layer", cmd_set_layer), "Move, scale, fade, rename or reorder a layer")
+    sp = add("set-layer", guard("set-layer", cmd_set_layer), "Move, scale, fade, rename or reorder a layer",
+             'wpforge set-layer lake_dusk picture --scale-by 1.04')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("layer", help="layer name or id")
     sp.add_argument("--x", type=float, help="centre x in canvas pixels from the left")
@@ -497,7 +510,8 @@ def register(add, emit, project_of) -> None:
     sp.add_argument("--angle", type=float, help="rotation in degrees")
     sp.add_argument("--name", help="new layer name")
     sp.add_argument("--order", choices=["top", "bottom"], help="draw order: top = in front of everything")
-    sp = add("add-light", guard("add-light", cmd_add_light), "Add a generated soft glow layer (lamp halo, sun patch, cursor light); needs no art")
+    sp = add("add-light", guard("add-light", cmd_add_light), "Add a generated soft glow layer (lamp halo, sun patch, cursor light); needs no art",
+             'wpforge add-light lake_dusk --name glow --x 1500 --y 240 --size 700')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("--x", type=float, help="centre x in canvas pixels from the left (default: centre)")
     sp.add_argument("--y", type=float, help="centre y in canvas pixels from the top (default: centre)")
@@ -506,27 +520,33 @@ def register(add, emit, project_of) -> None:
     sp.add_argument("--alpha", type=float, default=0.4, help="strength 0..1 (default 0.4)")
     sp.add_argument("--name", help="layer name (default light)")
     sp.add_argument("--parallax", type=float, help="parallax depth")
-    sp = add("cut", guard("cut", cmd_cut), "Lift an object out of a picture layer onto its own layer, in place, so it can move or be clicked")
+    sp = add("cut", guard("cut", cmd_cut), "Lift an object out of a picture layer onto its own layer, in place, so it can move or be clicked",
+             'wpforge cut lake_dusk boat --shapes @boat.json --fill')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("name", help="name of the new layer, e.g. crab")
     sp.add_argument("--shapes", help="outline of the object: JSON list of shapes (0..1 coordinates) or @file.json")
     sp.add_argument("--box", help="or a plain rectangle: x0,y0,x1,y1 in 0..1 coordinates")
     sp.add_argument("--layer", help="layer to cut from (default: the first image layer)")
     sp.add_argument("--fill", action="store_true", help="patch the hole in the picture from its surroundings (plain backgrounds; original texture backed up)")
-    sp = add("remove", guard("remove", cmd_remove), "Remove a layer, or one effect of a layer")
+    sp = add("remove", guard("remove", cmd_remove), "Remove a layer, or one effect of a layer",
+             'wpforge remove lake_dusk picture --effect 12')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("layer", help="layer name or id")
     sp.add_argument("--effect", type=int, help="effect id to remove (see `wpforge layers`)")
-    sp = add("scene-set", guard("scene-set", cmd_scene_set), "Set scene options: bloom, hdr, cameraparallax, camerashake and their amounts")
+    sp = add("scene-set", guard("scene-set", cmd_scene_set), "Set scene options: bloom, hdr, cameraparallax, camerashake and their amounts",
+             'wpforge scene-set lake_dusk bloom=true bloomstrength=1.2')
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("values", nargs="+", metavar="key=value", help="e.g. bloom=true bloomstrength=1.2 cameraparallax=true")
-    sp = add("unpack", guard("unpack", cmd_unpack), "Extract a scene.pkg")
+    sp = add("unpack", guard("unpack", cmd_unpack), "Extract a scene.pkg",
+             'wpforge unpack scene.pkg unpacked')
     sp.add_argument("pkg", help="scene.pkg")
     sp.add_argument("out", help="output folder")
-    sp = add("study", guard("study", cmd_study), "Take a scene apart to learn from it: layers, effects with values and masks, particles, scripts, textures")
+    sp = add("study", guard("study", cmd_study), "Take a scene apart to learn from it: layers, effects with values and masks, particles, scripts, textures",
+             'wpforge study 1234567890 --textures')
     sp.add_argument("source", help="scene.pkg, project folder, or the Workshop id of a subscribed wallpaper")
     sp.add_argument("--out", help="where to unpack (default: temp folder)")
     sp.add_argument("--textures", action="store_true", help="also decode every texture to PNG/JPEG to look at")
     sp.add_argument("--full", action="store_true", help="print every layer, effect and script instead of the short recipe")
-    sp = add("review", guard("review", cmd_review), "Judge a scene against what strong Workshop scenes are made of; returns a level and a to-do list")
+    sp = add("review", guard("review", cmd_review), "Judge a scene against what strong Workshop scenes are made of; returns a level and a to-do list",
+             'wpforge review lake_dusk')
     sp.add_argument("project", help="project folder or name")
