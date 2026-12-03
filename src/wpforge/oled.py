@@ -74,8 +74,9 @@ def scene_gate(m: dict, rules: dict | None = None) -> dict:
     ref = t["reference"]
     notes = []
     if cov is not None and cov < ref["motion_coverage"][0]:
-        notes.append(f"motion coverage {cov} is below the measured range of strong Workshop scenes "
-                     f"({ref['motion_coverage'][0]}-{ref['motion_coverage'][1]}): look at motion.jpg and bring more regions to life")
+        notes.append(f"motion coverage {cov} is below the range measured on strong Workshop scenes with their cameras moving "
+                     f"({ref['motion_coverage'][0]}-{ref['motion_coverage'][1]}): look at motion.jpg and bring more REGIONS to life "
+                     "(masked motions, particles); a camera shake raises the number without adding life")
     return {"pass": all(c[1] for c in checks), "profile": "scene", "checks": [{"id": c[0], "pass": c[1], "rule": c[2]} for c in checks],
             "notes": notes}
 

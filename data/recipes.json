@@ -38,12 +38,12 @@
    "for": "chest and shoulders of a character, sleeping animals, anything that should rise and fall",
    "effect": "shake",
    "values": {
-    "strength": 0.12,
+    "strength": 0.08,
     "speed": 0.8
    },
    "mask": "required",
    "mask_advice": "Soft ellipse over the chest and shoulders, feather 0.05 or more; keep the head out or it bobs. Shake pushes pixels along a flow map: `add-effect ... breathing --mask masks/<name>` builds it from the mask (upward; `--flow <degrees>` for another direction).",
-   "tune": "strength 0.08-0.2 (the shader squares it); speed 0.6-1.2 (a calm breath is about 0.8).",
+   "tune": "strength 0.05-0.11 (the shader squares it: 0.08 moves the region about 0.6% of the picture); speed 0.6-1.2 (a calm breath is about 0.8).",
    "why": "Shake moves the region back and forth along the flow direction with a sine; with only an opacity mask it moves nothing (its mask slot is a phase offset). Verified by render.",
    "flow": 90
   },

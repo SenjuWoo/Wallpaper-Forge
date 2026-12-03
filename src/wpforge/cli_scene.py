@@ -154,11 +154,11 @@ def register(add, emit, project_of) -> None:
         if flow_slot and "flowmask" not in textures and str(flow_slot["slot"]) not in textures:
             # effects such as shake and waterflow push pixels ALONG A FLOW MAP; an opacity mask alone moves nothing
             stem = S.slug(mask.replace("\\", "/").split("/")[-1]) if mask else None
-            png = proj / ".wpforge" / "masks" / f"{stem}.png" if stem else None
-            if png is not None and png.is_file():
+            got = R._mask_gray(proj, f"masks/{stem}") if stem else None      # the kept PNG, else the mask texture itself
+            if got:
                 angle = a.flow if a.flow is not None else float((used or {}).get("flow", 90))
-                w, h, rgba = tex.read_png(png)
-                ref = S.write_mask(proj, f"{stem}_flow", w, h, rgba=M.flow_rgba(bytes(rgba[0::4]), angle))
+                w, h, gray = got
+                ref = S.write_mask(proj, f"{stem}_flow", w, h, rgba=M.flow_rgba(bytes(gray), angle))
                 textures["flowmask"], mask = ref, None
                 notes.append(f"{effect} moves pixels along a flow map: made {ref} from {a.mask} (direction {angle:g} degrees, "
                              "0 = right, 90 = up; change with --flow)")
@@ -328,7 +328,8 @@ def register(add, emit, project_of) -> None:
             cov = M.coverage(gray)
             out.update(mask=ref, size=[w, h], shapes=len(shapes), **cov, shapes_saved=str(work / f"{stem}.json"))
             if cov["covered"] < 0.002:
-                out["warning"] = "the mask is almost empty: check the coordinates (0..1 from the top-left of the layer image)"
+                out["warning"] = ("the mask covers under 0.2% of the layer: right for something tiny (eyes, a lamp), otherwise check the "
+                                  "coordinates (0..1 from the top-left of the layer image) on the overlay")
             elif cov["covered"] > 0.85 and a.flow is None:
                 out["warning"] = "the mask covers nearly the whole layer: an effect this wide moves the whole picture"
         if layer and imaging.available():

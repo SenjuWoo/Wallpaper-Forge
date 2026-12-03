@@ -144,8 +144,8 @@
   },
   {
    "id": "effect.flow_driven",
-   "fact": "Stock `shake` and `waterflow` displace pixels along the flow map in texture slot 1 (R,G = direction, 0.5 = none; default util/noflow = no motion). Their opacity-mask slot is a phase offset, not a region limit: with only an opacity mask they move nothing at any strength. Shake: offset = flow * sin(speed * time + phase) * strength^2.",
-   "source": "stock shader source + live capture (0% of the region changed with a mask, 98% with a flow map), WE 2.8.52"
+   "fact": "Stock `shake` and `waterflow` displace pixels along the flow map in texture slot 1 (R,G = direction, 0.5 = none; default util/noflow = no motion). Slot 2 is a time-offset map, not a region limit (shake has a separate opacity mask in slot 3, combo MASK). Without a flow map they move nothing at any strength. Shake: offset = flow * wave(speed * time + offset) * strength^2; waterflow blends in by the flow vector's length.",
+   "source": "stock shader sources (shake.frag, waterflow.frag) + live capture (0% of the region changed with only a mask, 97% with a flow map), WE 2.8.52"
   },
   {
    "id": "effect.json_lenient",

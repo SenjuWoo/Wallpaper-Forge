@@ -62,6 +62,7 @@ wpforge scripts                                             # library; `wpforge 
 wpforge add-light <project> --name glow --size 700 ; wpforge add-script <project> glow origin cursor-follow
                                                             # works on ANY single picture, no extra art
 wpforge cut <project> crab --shapes @crab.json --fill       # lift an object out of the picture onto its own layer
+                                                            # (or --box x0,y0,x1,y1); effects on the picture no longer move it
 wpforge add-script <project> crab scale click-pop           # ... so it can be clicked, dragged, bobbed
 wpforge add-image <project> sprite.png --name orb --x 800 --y 400      # things that move alone are their own layer
 wpforge add-script <project> orb origin cursor-follow --set smooth=2

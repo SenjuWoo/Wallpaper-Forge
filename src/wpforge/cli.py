@@ -273,6 +273,8 @@ def _capture_report(a, inst, proj: Path, out: Path, command: str, gate_skip: tup
             g["checks"] = [c for c in g["checks"] if c["id"] not in gate_skip]
             g["pass"] = all(c["pass"] for c in g["checks"])
             g["skipped"] = list(gate_skip)
+        if command == "capture-still-camera":      # the reference range was measured with moving cameras: not comparable here
+            g["notes"] = [n for n in g.get("notes", []) if "Workshop scenes" not in n]
         report.update(frames=[f["png"] for f in r["frames"]], metrics=m, gate=g, oled_gate=g)
         report["look"] = "open sheet.jpg (all frames) and motion.jpg (where pixels moved) before judging"
         if m.get("motion_coverage", 0) >= 0.97 and not getattr(a, "still_camera", False) and command == "capture":
@@ -299,6 +301,12 @@ def _capture_report(a, inst, proj: Path, out: Path, command: str, gate_skip: tup
             last = home / ".wpforge" / ("last-capture.json" if command == "capture" else "last-capture-still.json")
             last.parent.mkdir(parents=True, exist_ok=True)
             last.write_text(json.dumps({k: report.get(k) for k in ("out", "capture_ok", "profile", "metrics", "gate", "shader_errors", "sheet", "motion_map")}, indent=1), encoding="utf-8")
+    # stdout stays short: the per-cell grid lives in capture.json, and the old `oled_gate` key only repeats `gate` for scenes
+    if isinstance(report.get("metrics"), dict) and "changed_grid" in report["metrics"]:
+        report["metrics"] = {k: v for k, v in report["metrics"].items() if k != "changed_grid"}
+        report["metrics"]["changed_grid"] = "in capture.json"
+    if report.get("profile") != "oled":
+        report.pop("oled_gate", None)
     return emit(report, code)
 
 
