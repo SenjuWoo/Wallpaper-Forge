@@ -5,17 +5,17 @@ Workshop-front-page quality: layered image, stock effects with masks, particles,
 
 | ID | Task | Status | Depends on | Verify | Evidence |
 |---|---|---|---|---|---|
-| T1 | Capture identity: unique window title per run, `--title`, skip dead 0x0 windows, wait for the window, fail instead of scoring a foreign frame | pending | - | cmd:python -I tests/run_tests.py | - |
-| T2 | Live experiment: hand-built image layer (embedded-PNG `.tex`), stock effect with mask, particle preset; record facts | pending | T1 | file:data/we-facts.json | - |
-| T3 | `tex`: engine-native embedded PNG/JPG container, R8 mask writer, decoder (LZ4, DXT1/3/5, RG88, R8, embedded) and `scene.pkg` unpack | pending | T2 | cmd:python -I tests/run_tests.py | - |
-| T4 | Catalogs generated from the installed assets: `effects` (params, ranges, mask slot, passes) and `particles` (presets, dependencies) | pending | T2 | cmd:wpforge effects foliagesway | - |
-| T5 | Scene authoring: `new --image`, `layer`, `fx`, `mask`, `particle` | pending | T3,T4 | cmd:wpforge capture <demo> | - |
-| T6 | Gate profiles (`oled` / `scene`), validate per profile, `sweep` without PERIOD, contact sheet + motion map from `capture` | pending | T1 | cmd:python -I tests/run_tests.py | - |
-| T7 | Web and video projects in `validate` / `bump` / `package`; package exclude list | pending | - | cmd:python -I tests/run_tests.py | - |
-| T8 | `study`: unpack and summarise any scene (layers, effects and values, particles, scripts, textures); parameter magnitudes mined into `data/` | pending | T3 | cmd:wpforge study <pkg> | - |
-| T9 | Knowledge: playbook, recipes, routes, facts, skill, AGENTS, README; fix untrue doc lines | pending | T5,T6,T8 | cmd:python -I tools/gen_docs.py --check | - |
-| T10 | Cold acceptance: a smaller model builds a scene from a still using only the skill; fix what it stumbles on | pending | T9 | file:docs/lessons/ | - |
-| T11 | Release 0.4.0: tests, docs, version, changelog, push, checks on the exact SHA, alerts, tag, release, install, doctor | pending | T10 | cmd:gh run list --commit <sha> | - |
+| T1 | Capture identity: unique window title per run, `--title`, skip dead 0x0 windows, wait for the window, fail instead of scoring a foreign frame | complete | - | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ 24bc345 exit=0 (63 OK); two live captures in parallel sessions no longer mix |
+| T2 | Live experiment: hand-built image layer (embedded-PNG `.tex`), stock effect with mask, particle preset; record facts | complete | T1 | file:data/we-facts.json | file:data/we-facts.json @ 24bc345 (49 facts; image.layer, texture.tex_embedded, effect.stock_install verified by live render) |
+| T3 | `tex`: engine-native embedded PNG/JPG container, R8 mask writer, decoder (LZ4, DXT1/3/5, RG88, R8, embedded) and `scene.pkg` unpack | complete | T2 | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ 24bc345 exit=0 (tests/test_study.py: pkg, LZ4, DXT1/3/5, R8, embedded) |
+| T4 | Catalogs generated from the installed assets: `effects` (params, ranges, mask slot, passes) and `particles` (presets, dependencies) | complete | T2 | cmd:wpforge effects foliagesway | cmd:wpforge effects foliagesway @ 24bc345 exit=0 |
+| T5 | Scene authoring: `new --image`, `layer`, `fx`, `mask`, `particle` | complete | T3,T4 | cmd:wpforge capture <demo> | cmd:wpforge capture <scratch image scene> @ 24bc345 exit=0 (gate scene pass) |
+| T6 | Gate profiles (`oled` / `scene`), validate per profile, `sweep` without PERIOD, contact sheet + motion map from `capture` | complete | T1 | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ 24bc345 exit=0; live sweep of a scene without PERIOD exit=0 |
+| T7 | Web and video projects in `validate` / `bump` / `package`; package exclude list | complete | - | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ 24bc345 exit=0 (web project validates, package excludes) |
+| T8 | `study`: unpack and summarise any scene (layers, effects and values, particles, scripts, textures); parameter magnitudes mined into `data/` | complete | T3 | cmd:wpforge study <pkg> | cmd:wpforge study <scratch project> @ 24bc345 exit=0 |
+| T9 | Knowledge: playbook, recipes, routes, facts, skill, AGENTS, README; fix untrue doc lines | complete | T5,T6,T8 | cmd:python -I tools/gen_docs.py --check | cmd:python -I tools/gen_docs.py --check @ 24bc345 exit=0 |
+| T10 | Cold acceptance: a smaller model builds a scene from a still using only the skill; fix what it stumbles on | complete | T9 | file:docs/lessons/cold-acceptance-0.4.md | file:docs/lessons/cold-acceptance-0.4.md @ 24bc345 (Sonnet 29 calls; Haiku: first run draft, after fixes a fresh run reached showpiece in 27 calls) |
+| T11 | Release 0.4.0: tests, docs, version, changelog, push, checks on the exact SHA, alerts, tag, release, install, doctor | in progress | T10 | cmd:gh run list --commit <sha> | - |
 
 ## Decisions (audit findings, ranked by cost)
 

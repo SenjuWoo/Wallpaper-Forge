@@ -29,7 +29,9 @@
   script on an effect value, additive light layer, a cut sprite with patched hole, web project. A deliberately broken
   script fails the capture with line and column; an uninstalled stock effect is reported by `validate`.
 - review: per-mask region motion named the one mask that moved nothing in a real scene (0% against 98-100% for the others).
-- cold acceptance: smaller models built scenes from a still picture using only the skill file (see PLAN.md T10).
+- cold acceptance (only the skill file, one still picture): a Sonnet run reached `showpiece` in 29 calls but with a dead
+  breathing mask; the first Haiku run ended at `draft` (cropped portrait capture, flow-less shake); after the fixes a fresh
+  Haiku run reached `showpiece` in 27 calls with every masked region moving (`docs/lessons/cold-acceptance-0.4.md`).
 - not exercised: cursor, click and audio reactions (capture cannot drive the mouse), hours on the desktop, multi-monitor,
   GPU load; `cut --fill` on busy backgrounds (it averages the surroundings); puppet-warp authoring (read only).
 
