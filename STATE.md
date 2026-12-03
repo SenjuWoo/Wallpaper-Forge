@@ -1,9 +1,9 @@
 # STATE - Wallpaper Forge
 
-- **Version**: 0.3.1 (docs release: beach lesson) (source of truth `src/wpforge/__init__.py`)
+- **Version**: 0.3.1 (released) (source of truth `src/wpforge/__init__.py`)
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
-- **Last known good**: `v0.3.0` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.3.0).
+- **Last known good**: `v0.3.1` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.3.1).
 - **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder. Tests: `python -I tests/run_tests.py`.
 - **Install/update**: `git pull`, then `.\Install.ps1` (tests, agent skill, PATH).
 - **Docs**: `python tools/gen_docs.py` regenerates `docs/COMMANDS.md`; `--check` fails when it is stale.
@@ -25,9 +25,13 @@
 - package reproducible (identical sha256 on rebuild); runtime files only.
 - not exercised: hours on the desktop, multi-monitor, GPU load measurement.
 
-## 0.3.1 (docs only)
-- Adds `docs/lessons/beach-nothing-to-see-here.md` (illustration -> interactive OLED web wallpaper), linked from the lessons
-  index and the agent skill. No code change. Release evidence: see below once CI and the release run are green.
+## Release evidence (v0.3.1, commit 581a35e)
+- Docs only: `docs/lessons/beach-nothing-to-see-here.md` (illustration -> interactive OLED web wallpaper), linked from the
+  lessons index and the agent skill. Public wording kept generic; the first push was squashed and replaced (force push,
+  release recreated).
+- CI `ci` run 47146225823 green (Windows + Ubuntu x Python 3.10/3.13/3.14); CodeQL green; `release` run 47146233927 green;
+  downloaded `wallpaper-forge-v0.3.1.zip` (291095 bytes, sha256 961b40ac...cd15b433) passes `sha256sum -c SHA256SUMS`.
+  Open Dependabot / code-scanning / secret-scanning alerts: 0.
 
 ## Release evidence (v0.3.0, commit c736bbd)
 - Adds `tex image|video|info`, lesson `docs/lessons/hidden-form-nebula.md`, 7 facts, `hidden-form` route. `tex video` output
