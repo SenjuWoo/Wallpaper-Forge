@@ -116,6 +116,27 @@ class Readers(unittest.TestCase):
             code, r = run_cli("new", "x", "--into", str(Path(d) / "p"), "--image", str(Path(d) / "bad2.png"))
             self.assertEqual(code, 1, r)
             self.assertIn("bad2.png", r["error"])
+            import struct
+            import zlib
+
+            def chunk(t, body):
+                return struct.pack(">I", len(body)) + t + body + struct.pack(">I", zlib.crc32(t + body))
+
+            good = (bytes([0x89]) + b"PNG" + bytes([13, 10, 26, 10]) + chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 4, 8, 6, 0, 0, 0))
+                    + chunk(b"IDAT", zlib.compress(bytes(68))) + chunk(b"IEND", b""))
+            (Path(d) / "good.png").write_bytes(good)
+            self.assertEqual(tex.picture(Path(d) / "good.png")[1:], ("png", 4, 4))
+            (Path(d) / "cut.png").write_bytes(good[:-20])              # header intact, pixels cut off
+            code, r = run_cli("new", "x", "--into", str(Path(d) / "q"), "--image", str(Path(d) / "cut.png"))
+            self.assertEqual(code, 1, r)
+            self.assertIn("cut.png", r["error"])
+            junk = Path(d) / "junk.tex"
+            junk.write_bytes(b"garbage")
+            code, r = run_cli("tex", "info", str(junk))
+            self.assertEqual((code, r["ok"]), (1, False))
+        code, r = run_cli()
+        self.assertEqual(code, 2)
+        self.assertIn("capabilities --brief", r["next"])
         for n in (0, 3, 8, 20, 60):
             self.assertEqual(tex.info(b"TEXV0005\x00TEXI0001\x00"[:n] if n < 18 else b"TEXV0005\x00TEXI0001\x00" + b"\x01" * (n - 18))["kind"], "unknown")
 

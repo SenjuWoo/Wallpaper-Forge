@@ -143,9 +143,31 @@ def picture(path) -> tuple[bytes, str, int, int]:
     ValueError naming the file."""
     data = Path(path).read_bytes()
     try:
-        return (data, *image_size(data))
+        kind, w, h = image_size(data)
+        whole(data, kind)
+        return data, kind, w, h
     except (ValueError, struct.error, IndexError) as e:
         raise ValueError(f"{path}: {e}") from None
+
+
+def whole(data: bytes, kind: str) -> None:
+    """Raise ValueError when a picture file stops early: a PNG must walk chunk by chunk (each with a matching checksum)
+    to IEND, a JPEG must end with its end-of-image marker. A header alone says nothing about the pixels behind it."""
+    if kind == "png":
+        i = 8
+        while i + 12 <= len(data):
+            n = struct.unpack(">I", data[i:i + 4])[0]
+            end = i + 12 + n
+            if end > len(data):
+                break
+            if zlib.crc32(data[i + 4:i + 8 + n]) != struct.unpack(">I", data[end - 4:end])[0]:
+                raise ValueError(f"damaged PNG (chunk {data[i + 4:i + 8]!r} at byte {i} fails its checksum)")
+            if data[i + 4:i + 8] == b"IEND":
+                return
+            i = end
+        raise ValueError(f"truncated PNG (the file ends at byte {len(data)} before its IEND chunk)")
+    if data.rfind(b"\xff\xd9", max(0, len(data) - 65536)) < 0:
+        raise ValueError(f"truncated JPEG (no end-of-image marker in {len(data)} bytes)")
 
 
 def image_size(data: bytes) -> tuple[str, int, int]:

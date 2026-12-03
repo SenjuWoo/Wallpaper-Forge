@@ -509,7 +509,11 @@ def _probe_video(path: Path) -> dict:
 def cmd_tex(a) -> int:
     src = _file(a.src, "input file")
     if a.action == "info":
-        return emit({"command": "tex", "file": str(src), **X.info(src.read_bytes())})
+        info = X.info(src.read_bytes())
+        if info.get("kind") == "unknown":
+            raise CliError(f"{src}: not a texture this forge reads ({info.get('error', 'unknown layout')})", EXIT_FAIL,
+                           **{k: v for k, v in info.items() if k != "error"})
+        return emit({"command": "tex", "file": str(src), **info})
     if not a.out:
         return emit({"command": "tex", "error": "give the output .tex path"}, EXIT_USAGE)
     out = Path(a.out)
@@ -573,7 +577,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("capabilities", cmd_capabilities, "List commands and options (generated from this parser)",
              'wpforge capabilities --brief')
     sp.add_argument("name", nargs="?", help="one command: its options and an example")
-    sp.add_argument("--brief", action="store_true", help="names and one line each (a tenth of the full listing)")
+    sp.add_argument("--brief", action="store_true", help="one line and an example per command (a quarter of the full listing)")
     sp = add("verify", cmd_verify, "Run every check and end with a `failures` list: the forge itself, or one project",
              "wpforge verify --quick")
     sp.add_argument("project", nargs="?", help="project folder or name (default: verify the forge itself)")
@@ -698,8 +702,9 @@ def main(argv: list[str] | None = None) -> int:
     except CliError as e:
         return emit(_usage_report(argv, e), EXIT_USAGE)
     if not getattr(a, "fn", None):
-        parser.print_help()
-        return EXIT_USAGE
+        return emit({"command": "", "error": "no command given", "usage": "wpforge <command> [options]",
+                     "next": "wpforge capabilities --brief lists every command; wpforge plan \"<request>\" picks the route; "
+                             "wpforge --help prints the same list as text"}, EXIT_USAGE)
     try:
         return a.fn(a)
     except CliError as e:

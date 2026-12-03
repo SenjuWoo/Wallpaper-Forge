@@ -20,7 +20,7 @@ Example: `wpforge capabilities --brief`
 | Argument | Required | Description |
 |---|---|---|
 | `name` | no | one command: its options and an example |
-| `--brief` | no | names and one line each (a tenth of the full listing) |
+| `--brief` | no | one line and an example per command (a quarter of the full listing) |
 
 ## `wpforge verify`
 

@@ -40,8 +40,8 @@ Owner audit: right on any path, silent when it works, leaves your keyboard alone
   `confirm_once` (two to four concrete directions to show the user before building) and `motion_rubric` (amplitude,
   attachment, secondary motion, settle, loop, separation, audio only when asked, proof).
 - **The cache cleans up after itself.** `bump` keeps the current and the previous release snapshot, `package` the
-  current and the previous zip, `new --force` two backups, `capture` the last five runs; each report lists what was
-  removed (`pruned`) and names the `rollback` version. Only the forge's own `.wpforge` folder is ever pruned.
+  current and the previous zip, `new --force` two backups, `capture` the last five runs; `bump`, `package` and `capture`
+  list what they removed (`pruned`) and `bump` names the `rollback` version. Only the forge's own `.wpforge` folder is ever pruned.
 - `capture` and `sweep` hold the machine's `screen` lock while they render when the AI bundle's lock tool is present,
   so two agents never capture over each other; the report says so (`lock`) and how long the run took (`seconds`).
 - Releases carry `MANIFEST.json` (every file with its sha256) and `RECEIPT.json` (commit, tag, archive hash, how to
