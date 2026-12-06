@@ -137,6 +137,12 @@ Keep it gentle and global. A finishing pass is for "one hand drew this", not for
 - **Anything sound must sync with goes in JS, not the shader.** Lightning was timed by a GPU hash first, and thunder
   could not match it. Compute the strike envelope in JS (a seeded window: 40% chance per 9 s), pass it as a uniform,
   and schedule thunder from the same number (1.5-4.5 s later, quieter with distance).
+- **Guard every JS-computed uniform with `isFinite` before you upload it** (lens, mouse and parallax positions
+  especially), falling back to a safe centre/off value. A NaN does not fail visibly: `smoothstep(NaN)` comparisons
+  are false, so a NaN lens distance can turn a reveal mask fully ON everywhere on some drivers instead of off.
+  Reproduced live on a hidden-form web wallpaper: a scripted-capture hook passed the lens as `[x, y]` while the JS
+  read `.x`/`.y`, the uniform went NaN, and the hidden layer showed full-frame outside the lens. After the guard
+  (and accepting both array and object shapes in the hook), the same capture showed the reveal only inside the lens.
 
 ## Sound
 
@@ -157,7 +163,9 @@ Generated locally (AssetForge `audio-sfx` / `audio-voice`), trimmed and loop-cro
 - **Scripted input:** back up index.html, inject a `<script>` before `</body>` that drives a test hook
   (`window.X_MOUSE`, `window.X_AUDIO`) or calls `wallpaperPropertyListener.applyUserProperties`, capture, and restore
   the file in `finally`. That proved clicks, drags, hover sweeps, the crab, the starfish, the trail and a synthetic
-  120 BPM beat.
+  120 BPM beat. Keep the hook's value shape and the JS reader's shape in agreement (array `[x, y]` vs object
+  `.x`/`.y`): a mismatch feeds `undefined` into the uniform, and unguarded that is a NaN reveal (see the
+  `isFinite` guard under Interaction).
 - Gate trap: `true_black_ratio` is the share of exact-black pixels in the **worst** frame, so one bright frame (a
   flash, lightning) sets it. A reading of 0.0 while single frames look 40% black means the frames are not all yours:
   before 0.4.0 captures shared one window title and could grab another wallpaper's frames. Every capture now has its
@@ -179,6 +187,7 @@ Generated locally (AssetForge `audio-sfx` / `audio-voice`), trimmed and loop-cro
 2. Measure the original's geometry (shoreline, horizon, light direction) before outpainting; one sea, one swell, one light.
 3. Outpaint -> harmonize low frequencies -> narrow SD repair windows (creativity <= 0.5, anti-people negatives) ->
    unify LAB + grain -> one global GIMP finish.
-4. Masks as the rig; springs with sub-steps and soft limits; anything audible timed in JS.
+4. Masks as the rig; springs with sub-steps and soft limits; anything audible timed in JS; every JS-computed
+   uniform guarded with `isFinite` before upload, with a safe fallback.
 5. Finite falloffs on every light; OLED gate per frame.
 6. Scripted-input captures with the file restored in `finally`; decode every sound; deterministic package built twice.

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.1] - 2026-12-05
+Docs only: one lesson folded in.
+
+### Fixed
+- **Guard every JS-computed uniform with `isFinite`.** A NaN lens/mouse/parallax position does not fail visibly:
+  `smoothstep(NaN)` comparisons are false, so a NaN lens distance can turn a reveal mask fully ON everywhere
+  (reproduced live on a hidden-form web wallpaper, where a capture hook passed `[x, y]` and the JS read `.x`/`.y`).
+  `docs/lessons/beach-nothing-to-see-here.md` now carries the guard (safe centre/off fallback, array/object shapes
+  accepted in test hooks) in the Interaction section, the scripted-input check and the checklist.
+
 ## [0.5.0] - 2026-12-03
 Owner audit: right on any path, silent when it works, leaves your keyboard alone, cheaper for an agent to drive.
 

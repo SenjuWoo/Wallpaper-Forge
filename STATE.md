@@ -1,6 +1,6 @@
 # STATE - Wallpaper Forge
 
-- **Version**: 0.5.0 (source of truth `src/wpforge/__init__.py`)
+- **Version**: 0.5.1 (source of truth `src/wpforge/__init__.py`)
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
 - **Last known good**: `v0.5.0` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.5.0); rollback `v0.4.0`.
@@ -24,6 +24,9 @@
   hands the keyboard back and holds the machine screen lock, `package` validates the archive, readers name damaged
   files, JSON usage errors with examples, `verify`, `capabilities --brief | <command>`, `plan` directions and motion
   rubric, cache pruning (current + previous), Steam through the registry, release manifest and receipt.
+- 0.5.1 (docs only): the `isFinite` JS-uniform guard lesson folded into `docs/lessons/beach-nothing-to-see-here.md`
+  (Interaction, scripted-input check, checklist); lessons inbox cleared. Local candidate 2026-12-05: offline suite
+  79 OK, `wpforge verify --quick` failures [] - release pending push.
 - Templates: oled-aurora, shader-starter. Facts verified against Wallpaper Engine 2.8.52 (`data/we-facts.json`).
 - CI (Windows + Ubuntu, Python 3.10/3.14/3.15), reproducible release workflow, Dependabot, issue/PR templates.
 
