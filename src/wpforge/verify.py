@@ -101,6 +101,29 @@ def payload_failures() -> list[dict]:
                 out.append(_fail("payload", f"templates/{tid}", e))
         except (OSError, ValueError, KeyError) as e:
             out.append(_fail("payload", f"templates/{tid}", e))
+    # AI provider pins: the optional depth/segment venv installs exactly these;
+    # a pin without a full sha256 or a runner that is not shipped would surface
+    # only at `wpforge ai setup` time on a user's machine.
+    try:
+        from . import aiprov
+        spec = aiprov.pins()
+        if not (ROOT / "tools" / "ai_runner.py").is_file():
+            out.append(_fail("payload", "tools/ai_runner.py", "the AI provider runner is not shipped"))
+        if not spec.get("pip"):
+            out.append(_fail("payload", "data/ai-providers.json", "no pip pins"))
+        ids = [m.get("id") for m in spec.get("models", [])]
+        for m in spec.get("models", []):
+            sha = m.get("sha256", "")
+            if len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha):
+                out.append(_fail("payload", "data/ai-providers.json", f"model {m.get('id')!r} has no full sha256 pin"))
+            if not str(m.get("url", "")).startswith("https://"):
+                out.append(_fail("payload", "data/ai-providers.json", f"model {m.get('id')!r} url is not https"))
+            if not m.get("license"):
+                out.append(_fail("payload", "data/ai-providers.json", f"model {m.get('id')!r} names no license"))
+        for dup in sorted({i for i in ids if ids.count(i) > 1}):
+            out.append(_fail("payload", "data/ai-providers.json", f"model id {dup!r} is used twice"))
+    except (OSError, ValueError, KeyError) as e:
+        out.append(_fail("payload", "data/ai-providers.json", e))
     return out
 
 

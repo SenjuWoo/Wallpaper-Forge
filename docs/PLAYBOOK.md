@@ -97,6 +97,12 @@ Mask craft:
 
 ### Step 3: add the motions
 
+When the providers are installed (`wpforge ai status`), the main subject's mask does not have to be hand-drawn:
+`wpforge segment my_scene fg` mattes the salient foreground into `masks/fg` (look at the PNG it reports;
+`--model anime` for illustration). It covers one main subject well and landscapes badly - a near-empty matte
+(coverage under 0.2%) is the model telling you to go back to shapes for that region. Depth is the landscape
+tool, in Step 5.
+
 ```
 wpforge add-effect my_scene picture hair-sway --mask masks/hair
 wpforge add-effect my_scene picture water-ripple --mask masks/lake --set ripplestrength=0.08
@@ -130,7 +136,12 @@ faint particles beat one loud one.
 - Mouse parallax needs layers at different depths: `scene-set cameraparallax=true cameraparallaxamount=0.5
   cameraparallaxmouseinfluence=0.5`, and layers added with `--parallax` (background 0.3, subject 0.6, particles 1).
   Scale the background a few percent past the canvas so its edge never shows.
-- A single picture can fake depth with the `depth-parallax` recipe and a depth map (white = near).
+- A single picture can fake depth with the `depth-parallax` recipe and a depth map (white = near). With the
+  AI providers installed (`wpforge ai status`, one-time `wpforge ai setup`), `wpforge depth my_scene` generates
+  that map from the picture itself (Depth-Anything-V2-Small; near = bright is WE's own convention - its output
+  correlates 0.979 with the depth map WE ships for its depthparallax preview) and writes `materials/depth.tex`:
+  `wpforge add-effect my_scene picture depthparallax --texture depth=depth`. Look at the PNG before trusting it;
+  the pointer response itself is not capture-provable, like other cursor reactions.
 - Real layer separation looks best. `wpforge cut my_scene crab --shapes @crab.json --fill` lifts an object onto its
   own layer in place and patches the hole from its surroundings (good on plain ground: sand, sky, wall, water). For a
   large subject over a busy background, paint the hole in an image tool and `add-image` the fixed picture. Then give

@@ -1,0 +1,49 @@
+{
+  "comment": "Optional AI providers for `wpforge depth` and `wpforge segment`. The forge core stays standard-library only: these pins describe an isolated venv (created by `wpforge ai setup` outside the repo) and the model files it downloads. Every model is SHA-256 checked against this file before use.",
+  "pip": [
+    "onnxruntime==1.32.0",
+    "numpy==2.5.5",
+    "pillow==13.0.0",
+    "rembg==2.0.89"
+  ],
+  "models": [
+    {
+      "id": "depth-anything-v2-small",
+      "task": "depth",
+      "url": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model.onnx",
+      "file": "depth-anything-v2-small.onnx",
+      "bytes": 99060839,
+      "sha256": "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c",
+      "license": "Apache-2.0 (Depth-Anything-V2 Small; Base/Large are CC-BY-NC-4.0 and are not used)",
+      "source": "https://huggingface.co/onnx-community/depth-anything-v2-small @ 4472b736"
+    },
+    {
+      "id": "isnet-general-use",
+      "task": "segment",
+      "option": "general",
+      "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx",
+      "file": "models/isnet-general-use/isnet-general-use.onnx",
+      "bytes": 178648008,
+      "sha256": "60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a",
+      "license": "Apache-2.0 (IS-Net / DIS, Qin et al. ECCV 2022; ONNX export by rembg, MIT)",
+      "source": "https://github.com/danielgatis/rembg"
+    },
+    {
+      "id": "isnet-anime",
+      "task": "segment",
+      "option": "anime",
+      "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-anime.onnx",
+      "file": "models/isnet-anime/isnet-anime.onnx",
+      "bytes": 176069933,
+      "sha256": "f15622d853e8260172812b657053460e20806f04b9e05147d49af7bed31a6e99",
+      "license": "Apache-2.0 (anime-seg weights via rembg, MIT)",
+      "source": "https://github.com/skytnt/anime-seg (weights served from the rembg release)"
+    }
+  ],
+  "evaluated_not_integrated": [
+    {"name": "Depth Anything 3", "source": "https://github.com/ByteDance-Seed/depth-anything-3", "license": "Apache-2.0", "verdict": "safe-reference", "why": "Better geometry than V2 but needs a multi-GB torch install and has no canonical pinned ONNX export; recheck when one exists."},
+    {"name": "SAM 3", "source": "https://github.com/facebookresearch/sam3", "license": "custom SAM licence", "verdict": "reject-install", "why": "Gated checkpoints, non-Apache licence, ~3 GB across three ONNX graphs. Recheck if weights land under a permissive licence with a pinned ONNX export."},
+    {"name": "SAM 2", "source": "https://github.com/facebookresearch/sam2", "license": "Apache-2.0", "verdict": "safe-reference", "why": "Point/box prompts fit the grid workflow, but no canonical pinned ONNX export to build on; phase 2 after the matting provider."},
+    {"name": "BiRefNet", "source": "https://github.com/ZhengPeng7/BiRefNet", "license": "MIT", "verdict": "safe-reference", "why": "Stronger mattes than ISNet and supported by rembg (birefnet-general); heavier download. Add as a segment model once size/quality earns it."}
+  ]
+}

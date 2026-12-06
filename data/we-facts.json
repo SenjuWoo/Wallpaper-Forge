@@ -246,6 +246,11 @@
    "id": "project.types",
    "fact": "project.json type is scene (file scene.json), web (file index.html: a page in an embedded browser, heavier than a scene) or video (file <name>.mp4). The forge authors scenes; it validates, captures, versions and packages all three.",
    "source": "installed files + Workshop projects"
+  },
+  {
+   "id": "effect.depthparallax",
+   "fact": "The stock depthparallax effect reads its depth texture (slot kind `depth`, format r8) with near = bright: in the QUALITY>0 path the parallax-march loop stops sooner where the value is higher (nearer surface), and WE's own preview project for the effect ships a depth map whose foreground (bottom of frame) is bright against a near-black sky. `wpforge depth` writes exactly this convention (min-max normalised Depth-Anything-V2-Small output; measured correlation 0.979 against that shipped map on the same picture, WE 2.8.52).",
+   "source": "installed stock effect shaders/effects/depthparallax.frag + preview materials *_depth.tex, read and correlated 2026-12-06 (WE 2.8.52)"
   }
  ]
 }

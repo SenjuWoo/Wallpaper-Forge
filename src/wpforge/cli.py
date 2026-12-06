@@ -11,7 +11,7 @@ from . import __version__, cli_scene, project as P
 from .core import EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_ENV, CliError, describe, lazy, powershell_exe
 
 # loaded on first use: `wpforge --help`, `plan` and `facts` never pay for the capture or texture code
-C, oled, S, shader, T, X, V, we = (lazy(n) for n in ("capture", "oled", "scene", "shader", "templates", "tex", "validate", "we"))
+C, oled, S, shader, T, X, V, we, AI = (lazy(n) for n in ("capture", "oled", "scene", "shader", "templates", "tex", "validate", "we", "aiprov"))
 
 FORGE_ROOT = Path(__file__).resolve().parents[2]
 DATA = FORGE_ROOT / "data"
@@ -77,7 +77,12 @@ def cmd_doctor(a) -> int:
     forge["templates"] = [{"id": t["id"], "errors": [f["cause"] for f in payload if f["file"] == f"templates/{t['id']}"]}
                           for t in T.list_templates()]
     ps = powershell_exe()
-    tools = {"powershell": ps, "capture_available": bool(ps) and sys.platform == "win32", "machine_lock": C.lock_tool() is not None}
+    try:
+        ai_providers = AI.status()
+    except Exception as e:  # doctor reports causes apart; a broken pins file is payload, listed below
+        ai_providers = {"ready": {}, "error": describe(e)}
+    tools = {"powershell": ps, "capture_available": bool(ps) and sys.platform == "win32", "machine_lock": C.lock_tool() is not None,
+             "ai_providers": ai_providers}
     inst = we.find_install()
     engine = {"found": bool(inst), "searched": [str(c) for c in we.candidates()]}
     if inst:
@@ -546,6 +551,82 @@ def cmd_tex(a) -> int:
                          "the effect's dependencies"})
 
 
+def _ai_target(a, what: str):
+    """(project|None, layer|None, image Path|None, error-code) for depth/segment: a file is standalone mode,
+    anything else is a project whose first image layer (or --layer) supplies the picture."""
+    p = Path(a.target)
+    if p.is_file():
+        return None, None, p, None
+    proj = _project(a.target)
+    scene = P.read_json(proj / "scene.json")
+    layer = S.find_layer(scene, a.layer) if getattr(a, "layer", None) else \
+        next((o for o in scene["objects"] if S.layer_kind(o) == "image"), None)
+    if layer is None:
+        raise CliError(f"{proj.name}: no image layer to take the picture from", EXIT_USAGE,
+                       fix="give --layer <name>, or pass an image file directly")
+    src = cli_scene.layer_source(proj, layer, proj / ".wpforge" / "ai")
+    if not src:
+        raise CliError(f"that layer's picture cannot be read back in {proj.name}; pass the image file", EXIT_FAIL)
+    return proj, layer, src, None
+
+
+def cmd_ai(a) -> int:
+    if a.action == "setup":
+        return emit({"command": "ai setup", **AI.setup()})
+    st = AI.status()
+    if getattr(a, "probe", False) and st["venv_ready"]:
+        st["probe"] = AI._probe(Path(st["root"]))
+    return emit({"command": "ai status", **st,
+                 "next": "wpforge depth <project|image> and wpforge segment <project|image> use these providers"
+                         if st["ready"] else "wpforge ai setup installs them (one-time, isolated venv, hash-checked models)"})
+
+
+def cmd_depth(a) -> int:
+    proj, layer, src, _ = _ai_target(a, "depth")
+    out_png = Path(a.out) if a.out else (proj / ".wpforge" / f"{a.name}.png" if proj else src.with_name(src.stem + "_depth.png"))
+    rep = AI.run_task("depth", src, out_png, *(["--invert"] if a.invert else []))
+    out = {"command": "depth", **rep, "source": str(src), "out": str(out_png),
+           "convention": "near = bright, the stock depthparallax texture convention (verified against WE's own shipped depth map)"}
+    if proj:
+        data, _meta = X.embedded_tex(out_png.read_bytes())
+        texpath = proj / "materials" / f"{a.name}.tex"
+        texpath.parent.mkdir(parents=True, exist_ok=True)
+        texpath.write_bytes(data)
+        lname = layer.get("name") if layer else "picture"
+        out.update(project=str(proj), texture=a.name, tex=str(texpath))
+        out["next"] = (f'wpforge add-effect "{proj}" {lname} depthparallax --texture depth={a.name}   '
+                       f'(tune with --set sens=<value>; then capture --still-camera and look at the sheet)')
+    else:
+        out["next"] = "use this PNG as the depth texture (in a project: re-run with the project folder to write materials/<name>.tex)"
+    return emit(out)
+
+
+def cmd_segment(a) -> int:
+    proj, layer, src, _ = _ai_target(a, "segment")
+    if proj and not a.name:
+        return emit({"command": "segment", "error": "in a project, give the mask name: wpforge segment <project> <mask-name>"}, EXIT_USAGE)
+    if not proj and a.name:
+        return emit({"command": "segment", "error": "a mask name only applies to a project; for a file give --out"}, EXIT_USAGE)
+    out_png = Path(a.out) if a.out else (proj / ".wpforge" / f"{S.slug(a.name)}-matte.png" if proj else src.with_name(src.stem + "_matte.png"))
+    rep = AI.run_task("segment", src, out_png, "--model", a.model, *(["--invert"] if a.invert else []))
+    w, h, rgba = X.read_png(out_png)
+    covered = sum(1 for i in range(0, len(rgba), 4) if rgba[i] > 128) / max(1, w * h)
+    out = {"command": "segment", **rep, "source": str(src), "out": str(out_png), "size": [w, h],
+           "coverage": round(covered, 4)}
+    if covered < 0.002:
+        out["warning"] = ("segment found almost no salient foreground (under 0.2%): this model mattes one main subject. "
+                          "For a landscape use `depth` + parallax instead; for a chosen region use mask --shapes")
+    if proj:
+        ref = S.write_mask(proj, a.name, w, h, png=out_png.read_bytes())
+        lname = layer.get("name") if layer else "picture"
+        out.update(project=str(proj), mask=ref)
+        out["next"] = (f'wpforge add-effect "{proj}" {lname} <effect> --mask {ref}   '
+                       f'(look at the matte first: {out_png})')
+    else:
+        out["next"] = f'wpforge mask <project> <name> --image "{out_png}"   (its RED channel is the mask), or use the PNG in any tool'
+    return emit(out)
+
+
 # ---------------------------------------------------------------- parser
 
 class _Parser(argparse.ArgumentParser):
@@ -664,6 +745,25 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--size", help="video size WxH when ffprobe is not installed")
     sp.add_argument("--raw", action="store_true", help="image: store uncompressed RGBA (PNG only) instead of embedding the file")
     sp.add_argument("--repeat", action="store_true", help="image: tile the texture instead of clamping at its edges (noise, patterns)")
+    sp = add("ai", cmd_ai, "Manage the optional AI providers (depth + segmentation): status, or the one-time setup (isolated venv, hash-checked models)",
+             'wpforge ai status')
+    sp.add_argument("action", choices=["status", "setup"], help="status: what is installed; setup: create the venv and download the pinned models")
+    sp.add_argument("--probe", action="store_true", help="status: also import-check the provider venv (runs its interpreter)")
+    sp = add("depth", cmd_depth, "Generate a monocular depth map for a project layer or an image file (Depth-Anything-V2-Small ONNX; near = bright)",
+             'wpforge depth lake_dusk')
+    sp.add_argument("target", help="project folder or name, or an image file")
+    sp.add_argument("--layer", help="image layer to take the picture from (default: the first)")
+    sp.add_argument("--name", default="depth", help="texture name written under materials/ in a project (default depth)")
+    sp.add_argument("--out", help="output PNG (default: <project>/.wpforge/<name>.png, or <image-stem>_depth.png beside the file)")
+    sp.add_argument("--invert", action="store_true", help="invert the map (far = bright) for effects that read it the other way")
+    sp = add("segment", cmd_segment, "Segment the salient foreground into a matte (rembg ISNet): a mask texture in a project, or a PNG for mask --image",
+             'wpforge segment lake_dusk fg')
+    sp.add_argument("target", help="project folder or name, or an image file")
+    sp.add_argument("name", nargs="?", help="mask name in a project (required there; not used for a file)")
+    sp.add_argument("--layer", help="image layer to take the picture from (default: the first)")
+    sp.add_argument("--model", choices=["general", "anime"], default="general", help="general: photos; anime: illustration (default general)")
+    sp.add_argument("--out", help="output PNG (default: <project>/.wpforge/<name>-matte.png, or <image-stem>_matte.png beside the file)")
+    sp.add_argument("--invert", action="store_true", help="invert the matte (background = white)")
     sp = add("package", cmd_package, "Zip runtime files only (no docs, state, cache, backups); reproducible bytes",
              'wpforge package lake_dusk --exclude "art/*"')
     sp.add_argument("project", help="project folder or name")

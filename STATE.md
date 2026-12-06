@@ -1,6 +1,6 @@
 # STATE - Wallpaper Forge
 
-- **Version**: 0.5.1 (source of truth `src/wpforge/__init__.py`)
+- **Version**: 0.6.0 (source of truth `src/wpforge/__init__.py`)
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
 - **Last known good**: `v0.5.1` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.5.1); rollback `v0.5.0`.
@@ -11,7 +11,7 @@
 
 ## NEXT ACTION
 - Nothing is in flight. Start with `wpforge verify` (it must end with `failures: []`), then take the first item under
-  "Next / open". `PLAN.md` holds the 0.5.0 audit with its evidence. Read `docs/lessons/cold-acceptance-0.4.md` before
+  "Next / open". `PLAN.md` holds the 0.6.0 AI-provider plan with its evidence. Read `docs/lessons/cold-acceptance-0.4.md` before
   changing recipes, routes or the skill, and rerun a cold small-model test after any change to them.
 
 ## Done
@@ -26,6 +26,13 @@
   rubric, cache pruning (current + previous), Steam through the registry, release manifest and receipt.
 - 0.5.1 (docs only): the `isFinite` JS-uniform guard lesson folded into `docs/lessons/beach-nothing-to-see-here.md`
   (Interaction, scripted-input check, checklist); lessons inbox cleared; QUALITY.md added.
+- 0.6.0: optional AI providers. `ai status|setup` (isolated venv outside the repo, pip + model pins in
+  `data/ai-providers.json`, SHA-256 checked, runner probe at the end of setup); `depth` (Depth-Anything-V2-Small
+  ONNX -> `materials/depth.tex` for depthparallax, near = bright; fact `effect.depthparallax`); `segment`
+  (rembg ISNet general/anime -> mask texture or PNG, coverage reported). Doctor reports provider readiness
+  apart; missing providers are exit 3 with the setup fix, never a traceback. Install.ps1 `-WithAi`; skill also
+  installs into existing Hermes skills folders. Evaluated and not integrated: Depth Anything 3 (torch, no
+  pinned ONNX), SAM 3 (custom licence, gated, ~3 GB), SAM 2 and BiRefNet as phase-2 candidates.
 - Templates: oled-aurora, shader-starter. Facts verified against Wallpaper Engine 2.8.52 (`data/we-facts.json`).
 - CI (Windows + Ubuntu, Python 3.10/3.14/3.15), reproducible release workflow, Dependabot, issue/PR templates.
 
@@ -126,7 +133,9 @@
 ## Next / open
 - Puppet-warp (`.mdl` bones) authoring; today it is read by `study` only.
 - A cursor/click driver for captures (needs a way to feed input to the pop-out window without moving the real mouse).
-- Content-aware hole fill for `cut` on busy backgrounds; depth-map generation for `depth-parallax`.
+- Content-aware hole fill for `cut` on busy backgrounds.
+- Prompted segmentation (SAM 2 point/box) and a BiRefNet segment model option: both evaluated, neither blocked
+  on licence; each needs its pinned ONNX plumbing proven on a real picture first (see `data/ai-providers.json`).
 - Dynamic layers from scripts (`thisScene.createLayer`) for games with many objects: fact recorded, no helper yet.
 - More templates (starfield, neon geometry, drifting clock).
 - GPU-load probe while `capture` runs.

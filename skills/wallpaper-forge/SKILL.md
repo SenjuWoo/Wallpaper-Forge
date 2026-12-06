@@ -16,6 +16,11 @@ working `example`: use it instead of guessing.
    When it prints `confirm_once`, show those directions to the user ONE time (skip it when the request already
    answers them), then build to the end. `motion_rubric` is how every motion is judged: check each line.
 3. Never write a WE file by hand before `wpforge facts <topic>` (e.g. `facts scenescript`, `facts mask`, `facts tex`).
+4. Optional AI providers: `wpforge ai status` (doctor reports them too). If ready, prefer them for the two jobs they
+   do: `wpforge segment <project> <name>` mattes the main subject into `masks/<name>` (look at the PNG; near-empty
+   coverage means fall back to shapes) and `wpforge depth <project>` writes `materials/depth.tex` for
+   `add-effect ... depthparallax --texture depth=depth` (near = bright). If not ready, `wpforge ai setup` installs
+   them once (isolated venv, hash-checked models); nothing else needs them.
 
 ## Route A: a still picture -> a living scene
 The quality bar: several small, separate motions, each limited to one region by a mask; air (particles); one light that
@@ -31,6 +36,10 @@ wpforge mask <project> hair --shapes '[{"type":"polygon","points":[[x,y],...],"f
                                                # OPEN the overlay jpg it reports: only the hair may stay in colour;
                                                # it carries the same grid, so read corrections straight off it
 wpforge add-effect <project> picture hair-sway --mask masks/hair
+# ...or matte the main subject automatically when the AI providers are installed (look at the PNG it reports):
+wpforge segment <project> fg            # masks/fg; --model anime for illustration; near-empty matte -> back to shapes
+wpforge add-effect <project> picture <recipe> --mask masks/fg
+wpforge depth <project>                 # materials/depth.tex (near = bright): add-effect <project> picture depthparallax --texture depth=depth
 wpforge add-particles <project> dust --x <px> --y <px>
 wpforge capture <project> --preview            # OPEN sheet.jpg (frames) and motion.jpg (what moved)
 wpforge review <project>                       # level: draft | alive | showpiece, plus a to-do list

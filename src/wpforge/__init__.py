@@ -1,4 +1,4 @@
 """Wallpaper Forge: build, check, capture and package Wallpaper Engine scene wallpapers."""
 
 # Single source of truth for the forge version; tests check every mirror against it.
-__version__ = "0.5.1"
+__version__ = "0.6.0"

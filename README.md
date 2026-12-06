@@ -29,6 +29,11 @@ their sources.
   applies a stock Wallpaper Engine effect to just that region, from tuned recipes (`hair-sway`, `cloth-sway`,
   `breathing`, `water-ripple`, `drift`, `foliage-sway`, `glow-pulse`, ...); `add-particles` adds dust, fog, embers,
   snow or light shafts.
+- **Optional AI providers.** `wpforge ai setup` (one-time) installs an isolated venv with pinned,
+  hash-checked models: `wpforge depth` generates a monocular depth map (Depth-Anything-V2-Small ONNX) as a
+  `depthparallax` texture - near = bright, matching WE's own shipped depth maps (measured correlation 0.979) -
+  and `wpforge segment` mattes the main subject (rembg ISNet, general/anime) into a mask texture. The forge
+  core stays standard-library only; without setup both commands say so and name the fix.
 - **Interaction.** A SceneScript library (`scripts`, `add-script`): layers that follow or lean toward the cursor, can be
   dragged, pop on a click, pulse with the music, appear at night; a clock, a date, and the pieces of a small
   click-to-score game. Text layers, sound layers, and user settings tied to any of it (`add-property --bind`).
@@ -65,6 +70,7 @@ No Python packages.
    ```
    It runs the test suite, installs the agent skill into existing `~/.claude/skills` and `~/.agents/skills` folders,
    puts `wpforge` on your PATH and prints the `doctor` verdict. `wpforge.cmd` in the folder also works without installing.
+   Add `-WithAi` for the optional depth/segmentation providers (or run `wpforge ai setup` any time later).
 3. Open a new terminal: `wpforge doctor`.
 
 ## A two-minute tour
@@ -133,6 +139,7 @@ Thresholds and their reasons live in [`data/oled-rules.json`](data/oled-rules.js
 | `review` | Level and to-do list for a scene |
 | `study`, `unpack` | Take a scene.pkg or Workshop wallpaper apart |
 | `tex` | Write or read `.tex` textures (image, video) |
+| `ai status|setup`, `depth`, `segment` | Optional AI providers: status/one-time setup, depth map for depthparallax, salient-foreground matte as a mask (isolated venv, hash-checked models; see `data/ai-providers.json`) |
 | `validate`, `lint` | Structural checks of a project (scene, web, video); lint one shader |
 | `capture` | Real render in a pop-out window: frames, contact sheet, motion map, gate, `--preview` |
 | `sweep` | The gate across the whole animation cycle (or a long real-time stretch) |
@@ -173,10 +180,12 @@ desktop behaviour and cursor or audio reactions are not proven by any of them.
 
 ## Status
 
-0.5.0: image scenes from a still picture, masks, stock effects and particles, SceneScript interaction, text and sound
-layers, user settings, scene review and study, next to the procedural shader templates. Web and video wallpapers are
+0.6.0: image scenes from a still picture, masks, stock effects and particles, SceneScript interaction, text and sound
+layers, user settings, scene review and study, next to the procedural shader templates. Optional AI providers
+(`wpforge ai setup`): generated depth maps for `depthparallax` and salient-foreground mattes for masks and cuts -
+the core stays dependency-free and every authoring path works without them. Web and video wallpapers are
 validated, captured, versioned and packaged but not authored. Not yet: writing puppet-warp rigs (bones, `.mdl`),
-automatic segmentation or depth estimation (bring a mask or depth PNG from any tool), 3D model layers.
+text/point-prompted segmentation (SAM-class models; evaluated, see `data/ai-providers.json`), 3D model layers.
 
 ## Licence
 

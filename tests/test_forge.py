@@ -1,12 +1,14 @@
 """Offline suite: no Wallpaper Engine needed. Runtime capture is exercised by `wpforge capture` (separate evidence tier)."""
 import io
 import json
+import os
 import re
 import sys
 import tempfile
 import unittest
 import zipfile
 from contextlib import redirect_stderr, redirect_stdout
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -331,6 +333,42 @@ class Docs(unittest.TestCase):
         for f in ROOT.rglob("*"):
             if f.is_file() and f.suffix in {".md", ".json", ".py", ".yml", ".ps1", ".cmd", ".frag", ".toml"}                     and not {".git", "__pycache__", "tests"} & set(f.parts):
                 self.assertIsNone(bad.search(f.read_text(encoding="utf-8", errors="replace")), str(f))
+
+class AiProviders(unittest.TestCase):
+    """Offline side of the optional AI providers: the pins are complete and a
+    machine without them gets an environment error naming the one setup
+    command (exit 3, stderr empty), never a traceback or a silent half-run.
+    The providers themselves are exercised live (`wpforge ai setup` on a real
+    machine), like `capture`."""
+
+    def test_pins_are_complete(self):
+        from wpforge import aiprov
+        spec = aiprov.pins()
+        self.assertTrue(spec["pip"])
+        self.assertTrue((ROOT / "tools" / "ai_runner.py").is_file())
+        self.assertEqual({m["task"] for m in spec["models"]}, {"depth", "segment"})
+        for m in spec["models"]:
+            self.assertEqual(len(m["sha256"]), 64)
+            self.assertTrue(all(c in "0123456789abcdef" for c in m["sha256"]))
+            self.assertTrue(m["url"].startswith("https://"))
+            self.assertTrue(m["license"])
+
+    def test_missing_provider_is_env_error_with_fix(self):
+        with tempfile.TemporaryDirectory() as d:
+            img = Path(d) / "a.png"
+            img.write_bytes(_png(2, 2, 2, bytes(12)))
+            with patch.dict(os.environ, {"WPFORGE_AI_ROOT": d}):
+                for cmd in ("depth", "segment"):
+                    c, r = run_cli(cmd, str(img))
+                    self.assertEqual(c, 3, (cmd, r))
+                    self.assertFalse(r["ok"])
+                    self.assertIn("ai setup", r.get("fix", "") + r.get("error", ""))
+                c, r = run_cli("ai", "status")
+                self.assertEqual((c, r["command"]), (0, "ai status"))
+                self.assertFalse(r["venv_ready"])
+                self.assertFalse(r["ready"]["depth"])
+                self.assertFalse(r["ready"]["segment"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,31 +1,80 @@
-# PLAN - Wallpaper Forge 0.5.0 (owner audit: correct, quiet, fast)
+# PLAN - Wallpaper Forge 0.6.0 (optional AI providers: depth + segmentation)
 
-Goal: every command is safe to run from any folder, tells the truth on any path, never talks on stderr when it succeeded,
-never takes the keyboard, and costs an agent as little time and context as possible. The 0.4.0 plan is in Git history
-(`git show v0.4.0:PLAN.md`).
+Goal: an agent stops hand-drawing every mask and guessing depth. Two opt-in AI
+providers behind the existing JSON CLI: `depth` (monocular depth map for the
+stock `depthparallax` effect) and `segment` (foreground matte for masks and
+cuts). The core stays standard-library only: providers run in an isolated venv
+that `wpforge ai setup` creates once, models are pinned by SHA-256 in
+`data/ai-providers.json`, and every existing command works exactly as before
+when no provider is installed (`doctor` reports them apart, like capture).
+The 0.5.0 plan is in Git history (`git show v0.5.1:PLAN.md`).
 
 | ID | Task | Status | Depends on | Verify | Evidence |
 |---|---|---|---|---|---|
-| U1 | Launcher runs isolated: a `json.py` (or any module name) in the current folder can no longer run inside `wpforge` | complete | - | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ afba195 exit=0 (79 tests); test Launcher |
-| U2 | Non-ASCII paths: UTF-8 between PowerShell helpers and Python, UTF-8 stdout on any console code page | complete | - | cmd:wpforge capture <project in a non-ASCII folder> | cmd:wpforge capture <project in a Japanese/Spanish-named folder> @ afba195 exit=0 (0.4.0: capture_ok false) |
-| U3 | Corrupt or truncated `.tex` / PNG / JPEG raise one named error (`ValueError`) from `tex.info`, `read_png`, `image_size`; callers name the file | complete | - | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ afba195 exit=0 (79 tests); test Readers |
-| U4 | Nothing on stderr when a command succeeds (`sweep` notes move into the report) | complete | - | cmd:wpforge sweep <project> | cmd:wpforge sweep <project> @ afba195 exit=0, stderr 0 bytes (0.4.0: 62 bytes) |
-| U5 | Usage errors are JSON with a working example and the nearest command; a missing project is exit 2 everywhere and lists the roots tried | complete | - | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ afba195 exit=0 (79 tests); test Usage |
-| U6 | `capture` gives the keyboard back: the pop-out is sent behind and the previous foreground window restored; takes the machine `screen` lock when the lock tool is present | complete | U2 | cmd:wpforge capture <project> (foreground sampled) | cmd:wpforge capture <project> @ afba195 exit=0; foreground sampled every 20 ms: pop-out in front 0 of ~600 samples x3 (0.4.0: ~9.2 s) |
-| U7 | `package` validates what it ships: a file the scene needs that an exclude removed fails the package | complete | - | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ afba195 exit=0 (79 tests); test Package |
-| U8 | `bump` / `package` / backups keep the current and the previous one and report what they removed; the single original kept by `cut --fill` is never touched | complete | - | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ afba195 exit=0 (79 tests); test Prune |
-| U9 | Steam found through the registry, not only two default folders | complete | - | cmd:wpforge doctor | cmd:wpforge doctor @ afba195 exit=0; test Engine (library known only to the registry) |
-| U10 | `verify` checks recipes against the installed engine (effect exists, every value is a real key, preset exists); `doctor` checks the payload and stays fast | complete | - | cmd:wpforge verify --quick | cmd:wpforge verify --quick @ afba195 exit=0 (check `engine`: recipes against Wallpaper Engine 2.8.52) |
-| U11 | `capture` survives a rotated `log.txt` and retries `openWallpaper` once before reporting "window not found" | complete | U6 | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ afba195 exit=0 (79 tests); test Engine (rotated log); retry path not forced live |
-| U12 | `verify [--quick]`: one command, every check, ends with `failures` (check, file, cause); CI runs it | complete | U5 | cmd:wpforge verify | cmd:wpforge verify @ afba195 exit=0 (failures [], two live renders) |
-| U13 | Install / Uninstall: user PATH read unexpanded and written only when changed; one skill backup kept | complete | - | cmd:powershell -File Install.ps1 -DryRun | cmd:Install.ps1 -DryRun @ afba195 exit=0; both scripts parse; real install recorded under U18 |
-| U14 | Faster: process check without `tasklist`, lazy imports, `capabilities --brief` / `capabilities <command>` | complete | U5 | cmd:Measure-Command { wpforge doctor } | cmd:wpforge doctor @ afba195 exit=0: 0.74 s -> 0.38 s paired; capabilities 30.9 KB -> --brief 8.1 KB |
-| U15 | `plan` returns direction options to confirm once and a motion rubric for image and interactive routes | complete | - | cmd:wpforge plan "make the picture move" | cmd:python -I tests/run_tests.py @ afba195 exit=0 (79 tests); test Usage (plan); cold Haiku run used the rubric |
-| U16 | CI on Python 3.10 / 3.14 / 3.15; release ships `MANIFEST.json` (per-file sha256) and a build receipt | complete | U12 | file:.github/workflows/release.yml | CI and release runs recorded under U18 (STATE.md release evidence) |
-| U17 | One reader for a layer's embedded picture (two copies with a bare `91` today); docs, skill, STATE, changelog, version 0.5.0 | complete | U1-U16 | cmd:wpforge verify | cmd:wpforge verify --quick @ afba195 exit=0 (version mirrors, command reference current) |
-| U18 | Release 0.5.0: gate, push, checks on the exact commit, alerts, tag, release, asset hash, install, doctor | complete | U17 | cmd:gh run list --commit <sha> | cmd:gh run list --commit 2584d41 @ 2584d41 exit=0 (ci 47225282652 6/6, CodeQL, release 47225516298 green; alerts 0/0/0; `sha256sum -c SHA256SUMS` OK; Install.ps1 exit=0; wpforge doctor exit=0) |
+| A1 | `data/ai-providers.json` pins (model url/sha256/size/license, pip pins) + `src/wpforge/aiprov.py` (root resolution, status, setup, runner subprocess) | pending | - | cmd:python -I tests/run_tests.py | - |
+| A2 | `tools/ai_runner.py`: `probe`, `depth` (Depth-Anything-V2-Small ONNX), `segment` (rembg ISNet general/anime) | pending | A1 | cmd:<venv python> tools/ai_runner.py probe | - |
+| A3 | CLI: `ai status|setup`, `depth`, `segment`; doctor `ai_providers` field; capabilities examples | pending | A1,A2 | cmd:wpforge capabilities --brief | - |
+| A4 | Offline tests: missing-provider exit 3 JSON with fix, pins parse, status shape; verify payload checks the pins file | pending | A3 | cmd:python -I tests/run_tests.py | - |
+| A5 | Live proof: depth vs WE's own shipped depth map (correlation), segment coverage, then a real project: image -> depth -> depthparallax capture; segment -> mask -> masked effect capture + review | pending | A3 | cmd:wpforge capture <proof project> | - |
+| A6 | Docs: README, PLAYBOOK, skill, AGENTS, THIRD-PARTY, COMMANDS regen, STATE/CHANGELOG/version 0.6.0 | pending | A5 | cmd:python -I tools/gen_docs.py --check | - |
+| A7 | Install.ps1 `-WithAi` switch + Hermes skill targets; real install on this machine; doctor from a fresh shell | pending | A6 | cmd:powershell -File Install.ps1 -WithAi | - |
+| A8 | Release 0.6.0: verify, commit, push, CI on exact SHA, alerts, tag, release, asset hash, install | pending | A7 | cmd:gh run list --commit <sha> | - |
 
-## Decisions (audit findings, ranked by cost)
+## Decisions (tool evaluation, 2026-12-06)
+
+- **Depth: Depth Anything V2 Small, ONNX (integrated).** Apache-2.0 (only the
+  Small variant; Base/Large are CC-BY-NC-4.0), 99 MB fp32 ONNX from
+  onnx-community @ 4472b736, sha256 pinned and matched to the pin already
+  vetted on this machine. CPU inference measured 0.4 s at 518x518. Spike
+  correlation against the depth map WE itself ships in its stock
+  depthparallax preview: 0.979 direct (near = bright), -0.979 inverted.
+- **Depth Anything 3 (ByteDance, Apache-2.0): safe-reference, not integrated.**
+  Better geometry, but a torch install (multi-GB) against the forge's
+  stdlib-only core, and no canonical ONNX export. Recheck when a pinned ONNX
+  export exists. Recorded in SAFE-TOOLS.md.
+- **Segmentation: rembg + ISNet (integrated).** rembg is MIT and active
+  (2.0.89); ISNet weights are Apache-2.0 (DIS). `isnet-general-use` for photos,
+  `isnet-anime` for illustration. Output feeds the existing paths:
+  `segment` writes a mask texture (`materials/masks/<name>.tex`, red channel =
+  matte) that `add-effect --mask` already consumes, and a standalone PNG that
+  `mask --image` already accepts.
+- **SAM 3 (Meta): reject-install for now.** Custom SAM licence (not Apache),
+  gated checkpoints, ~3 GB across three ONNX graphs. Text-prompt segmentation
+  is the right shape for masks; recheck if weights land under a permissive
+  licence with a pinned ONNX export.
+- **SAM 2 (Apache-2.0): safe-reference, phase 2.** Point/box prompts map
+  directly onto the grid workflow, but there is no canonical pinned ONNX
+  export to build on; the matting provider covers the foreground case today.
+- **BiRefNet (MIT): safe-reference.** Better mattes than ISNet and supported
+  by rembg (`birefnet-general`); heavier download. Add as a segment model
+  option once its size/quality is worth it on a real picture.
+- **Rival Wallpaper Engine MCP servers (Fvnnico, Rrttttttt): reject-overlap.**
+  Drafts (2-3 stars, days old) duplicating what wpforge + its skill already
+  do with render proof. The EeehGiji facts source already credited in
+  THIRD-PARTY.md stays a citation, not a dependency.
+- **Image generation/upscale/outpaint: already covered, not duplicated.**
+  comfy-forge (SwarmUI/Anima, SDXL, FLUX Kontext/Fill) is the machine's image
+  lane; wpforge consumes its PNGs. No second image stack inside this forge.
+
+## Assumptions (0.6.0)
+- Providers are optional and local: no keys, no network after setup, CPU
+  inference is enough for authoring (seconds, not realtime).
+- WE's depth texture convention is near = bright (proven against the stock
+  preview depth map, correlation +0.979 direct).
+- The provider venv lives outside the repo
+  (`%LOCALAPPDATA%\WallpaperForge\ai` by default, `WPFORGE_AI_ROOT` overrides);
+  the release zip stays stdlib-only and model-free.
+
+## Risks (0.6.0)
+- rembg/onnxruntime wheel availability for newer Pythons: setup pins exact
+  versions and fails with the pip error named, never a half-install claim.
+- Pointer-driven depthparallax direction cannot be proven by `capture`
+  (same evidence tier as cursor reactions); the texture convention is proven
+  against WE's own shipped map instead.
+- Model downloads move: every file is SHA-256 checked against the pin before
+  use; a mismatch aborts setup naming the file.
+
+## Appendix - 0.5.0 audit findings (complete; superseded by the 0.6.0 plan above)
 
 Baseline 2026-12-03 @ 989fc7c (Wallpaper Engine 2.8.52, Python 3.14.10, Windows 11): `python -I tests/run_tests.py`
 63 OK in 5.0 s (7.2 s wall); `doctor` ok in 0.76 s; `template-check` ok 0.26 s; `gen_docs.py --check` exit 0; `--help`
@@ -85,11 +134,11 @@ about 90 ms per call on top of the checkout's launcher (the bundle's to fix).
 Deferred on purpose: puppet-warp `.mdl` authoring; Workshop publishing (the user's action); Git inside wallpaper projects
 (they live in the engine's own folder; `bump` snapshots stay the rollback).
 
-## Assumptions
+## Assumptions (0.5.0, appendix)
 - Windows-only for capture; the offline suite runs on Ubuntu too.
 - Python 3.10 stays the floor (nothing needs newer); CI proves it.
 
-## Risks
+## Risks (0.5.0, appendix)
 - `g_Time` float precision after many days of uptime can make motion step; mitigated (phase divided before frac), not eliminated.
 - PrintWindow capture of a window taller than the screen is clipped to the visible client area (reported in metrics).
 - Windows may refuse to hand the foreground back in rare states (a full-screen exclusive app); the capture reports whether it did.

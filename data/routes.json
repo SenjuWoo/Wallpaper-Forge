@@ -86,6 +86,7 @@
     "wpforge new <name> --image <picture.png|jpg>   (canvas = picture size; gate profile `scene`)",
     "wpforge grid <project>   then LOOK at the grid picture: list every element that would move in real life, with its region in 0..1 coordinates",
     "wpforge recipes   (pick one recipe per element; `wpforge recipes <id>` gives values, mask advice and the reason)",
+    "optional AI providers (one-time `wpforge ai setup`; `wpforge ai status` shows what is installed): `wpforge segment <project> <name>` mattes the main subject into masks/<name> (general for photos, --model anime for illustration), and `wpforge depth <project>` writes materials/depth.tex for depthparallax (near = bright). Look at the matte/depth PNG before trusting either; a near-empty matte means use shapes for that region",
     "per element: wpforge mask <project> <name> --shapes '[...]'  -> open the overlay it writes -> wpforge add-effect <project> picture <recipe> --mask masks/<name>",
     "wpforge add-particles <project> <recipe> --x <px> --y <px>   (air: dust, fog, embers, snow, light shafts)",
     "optional depth and life: wpforge recipes mouse-parallax | camera-drift ; wpforge scripts (cursor, clock, music)",
@@ -100,6 +101,7 @@
     "effect.stock_install",
     "effect.mask_slot",
     "effect.flowmap",
+    "effect.depthparallax",
     "particle.preset",
     "scene.motion_reference",
     "perf.budget"

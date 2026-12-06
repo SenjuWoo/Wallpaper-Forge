@@ -203,6 +203,46 @@ Example: `wpforge tex image noise.png materials/noise.tex --repeat`
 | `--raw` | no | image: store uncompressed RGBA (PNG only) instead of embedding the file |
 | `--repeat` | no | image: tile the texture instead of clamping at its edges (noise, patterns) |
 
+## `wpforge ai`
+
+Manage the optional AI providers (depth + segmentation): status, or the one-time setup (isolated venv, hash-checked models)
+
+Example: `wpforge ai status`
+
+| Argument | Required | Description |
+|---|---|---|
+| `action` | yes | status: what is installed; setup: create the venv and download the pinned models |
+| `--probe` | no | status: also import-check the provider venv (runs its interpreter) |
+
+## `wpforge depth`
+
+Generate a monocular depth map for a project layer or an image file (Depth-Anything-V2-Small ONNX; near = bright)
+
+Example: `wpforge depth lake_dusk`
+
+| Argument | Required | Description |
+|---|---|---|
+| `target` | yes | project folder or name, or an image file |
+| `--layer` | no | image layer to take the picture from (default: the first) |
+| `--name` | no | texture name written under materials/ in a project (default depth) |
+| `--out` | no | output PNG (default: <project>/.wpforge/<name>.png, or <image-stem>_depth.png beside the file) |
+| `--invert` | no | invert the map (far = bright) for effects that read it the other way |
+
+## `wpforge segment`
+
+Segment the salient foreground into a matte (rembg ISNet): a mask texture in a project, or a PNG for mask --image
+
+Example: `wpforge segment lake_dusk fg`
+
+| Argument | Required | Description |
+|---|---|---|
+| `target` | yes | project folder or name, or an image file |
+| `name` | no | mask name in a project (required there; not used for a file) |
+| `--layer` | no | image layer to take the picture from (default: the first) |
+| `--model` | no | general: photos; anime: illustration (default general) |
+| `--out` | no | output PNG (default: <project>/.wpforge/<name>-matte.png, or <image-stem>_matte.png beside the file) |
+| `--invert` | no | invert the matte (background = white) |
+
 ## `wpforge package`
 
 Zip runtime files only (no docs, state, cache, backups); reproducible bytes

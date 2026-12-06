@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.6.0] - 2026-12-06
+Optional AI providers: generated depth and foreground mattes, behind the same JSON CLI. The core stays
+standard-library only; providers are an isolated venv installed once by `wpforge ai setup`.
+
+### Added
+- **`wpforge depth`** generates a monocular depth map (Depth-Anything-V2-Small ONNX, Apache-2.0) for a project
+  layer or an image file. In a project it writes `materials/depth.tex` ready for
+  `add-effect <layer> depthparallax --texture depth=depth`. Convention verified against WE itself: output
+  correlates 0.979 (direct, near = bright) with the depth map WE ships in its stock depthparallax preview
+  (new fact `effect.depthparallax`).
+- **`wpforge segment`** mattes the salient foreground (rembg ISNet; `--model general` for photos, `anime` for
+  illustration) into `materials/masks/<name>.tex` in a project, or a grayscale PNG for `mask --image`. It
+  reports matte coverage and warns when there is almost no salient foreground (landscapes: use `depth`).
+- **`wpforge ai status|setup`** manages the providers. Setup creates an isolated venv outside the repo
+  (`%LOCALAPPDATA%\WallpaperForge\ai`, `WPFORGE_AI_ROOT` overrides), installs pinned pip packages and downloads
+  the pinned models with SHA-256 checks (`data/ai-providers.json`); it ends with a runner probe. Without setup,
+  `depth`/`segment` exit 3 naming the missing pieces and the fix. `doctor` reports provider readiness apart
+  from forge/engine health, and creates nothing.
+- `Install.ps1 -WithAi` runs the provider setup; the skill now also installs into existing Hermes skills
+  folders (default profile and every named profile), mirrored by `Uninstall.ps1`.
+
+### Evaluated, not integrated (recorded in `data/ai-providers.json`)
+- Depth Anything 3 (Apache-2.0): torch-only, multi-GB, no canonical pinned ONNX export - safe-reference.
+- SAM 3: custom licence, gated checkpoints, ~3 GB of ONNX graphs - reject-install for now.
+- SAM 2 (Apache-2.0) point/box prompting and BiRefNet (MIT) mattes: safe-reference, phase 2 candidates.
+
 ## [0.5.1] - 2026-12-05
 Docs only: one lesson folded in.
 

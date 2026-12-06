@@ -2,7 +2,8 @@
 param(
   [switch]$SkipTests,
   [switch]$DryRun,
-  [switch]$NoAgentIntegration
+  [switch]$NoAgentIntegration,
+  [switch]$WithAi
 )
 # Wallpaper Forge install: the checkout is the install (standard library only, no venv).
 # 1) run the offline tests  2) copy the skill into existing agent skill folders (old copy backed up)
@@ -16,6 +17,19 @@ $skillTargets = @(
   (Join-Path $env:USERPROFILE '.claude\skills'),
   (Join-Path $env:USERPROFILE '.agents\skills')
 ) | Where-Object { Test-Path $_ }
+# Hermes keeps skills per profile; install into every existing Hermes skills folder too,
+# so a fresh Hermes chat in any profile finds the skill (same one-backup rule below).
+if ($env:LOCALAPPDATA) {
+  $hermesSkills = @()
+  $hsDefault = Join-Path $env:LOCALAPPDATA 'hermes\skills'
+  if (Test-Path $hsDefault) { $hermesSkills += $hsDefault }
+  $profRoot = Join-Path $env:LOCALAPPDATA 'hermes\profiles'
+  if (Test-Path $profRoot) {
+    $hermesSkills += Get-ChildItem $profRoot -Directory -ErrorAction SilentlyContinue |
+      ForEach-Object { Join-Path $_.FullName 'skills' } | Where-Object { Test-Path $_ }
+  }
+  $skillTargets = @($skillTargets) + $hermesSkills | Select-Object -Unique
+}
 $bundle = $null
 $cands = @($env:UABS_ROOT, (Join-Path $env:LOCALAPPDATA 'Ultimate-AI-Starter-Bundle'))
 # The AI bundle records its own location in the machine map ("This bundle: <path>").
@@ -81,4 +95,9 @@ if ($bundle) {
 & (Join-Path $root 'wpforge.cmd') doctor | Out-Null
 $verdict = @{ 0 = 'ok'; 1 = 'forge check failed'; 3 = 'forge ok, Wallpaper Engine or capture tooling missing' }[$LASTEXITCODE]
 Write-Host "wpforge doctor: $verdict (exit $LASTEXITCODE). Details: wpforge doctor"
+if ($WithAi) {
+  Write-Host '== AI providers (depth + segmentation): installing into the isolated venv =='
+  & (Join-Path $root 'wpforge.cmd') ai setup | Out-Null
+  if ($LASTEXITCODE -eq 0) { Write-Host 'AI providers ready: wpforge ai status' } else { Write-Warning "AI provider setup reported a problem (exit $LASTEXITCODE); re-run: wpforge ai setup" }
+}
 Write-Host 'done. wpforge is on PATH in a new shell.'
