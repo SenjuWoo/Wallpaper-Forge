@@ -11,14 +11,14 @@ The 0.5.0 plan is in Git history (`git show v0.5.1:PLAN.md`).
 
 | ID | Task | Status | Depends on | Verify | Evidence |
 |---|---|---|---|---|---|
-| A1 | `data/ai-providers.json` pins (model url/sha256/size/license, pip pins) + `src/wpforge/aiprov.py` (root resolution, status, setup, runner subprocess) | pending | - | cmd:python -I tests/run_tests.py | - |
-| A2 | `tools/ai_runner.py`: `probe`, `depth` (Depth-Anything-V2-Small ONNX), `segment` (rembg ISNet general/anime) | pending | A1 | cmd:<venv python> tools/ai_runner.py probe | - |
-| A3 | CLI: `ai status|setup`, `depth`, `segment`; doctor `ai_providers` field; capabilities examples | pending | A1,A2 | cmd:wpforge capabilities --brief | - |
-| A4 | Offline tests: missing-provider exit 3 JSON with fix, pins parse, status shape; verify payload checks the pins file | pending | A3 | cmd:python -I tests/run_tests.py | - |
-| A5 | Live proof: depth vs WE's own shipped depth map (correlation), segment coverage, then a real project: image -> depth -> depthparallax capture; segment -> mask -> masked effect capture + review | pending | A3 | cmd:wpforge capture <proof project> | - |
-| A6 | Docs: README, PLAYBOOK, skill, AGENTS, THIRD-PARTY, COMMANDS regen, STATE/CHANGELOG/version 0.6.0 | pending | A5 | cmd:python -I tools/gen_docs.py --check | - |
-| A7 | Install.ps1 `-WithAi` switch + Hermes skill targets; real install on this machine; doctor from a fresh shell | pending | A6 | cmd:powershell -File Install.ps1 -WithAi | - |
-| A8 | Release 0.6.0: verify, commit, push, CI on exact SHA, alerts, tag, release, asset hash, install | pending | A7 | cmd:gh run list --commit <sha> | - |
+| A1 | `data/ai-providers.json` pins (model url/sha256/size/license, pip pins) + `src/wpforge/aiprov.py` (root resolution, status, setup, runner subprocess) | complete | - | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ 8679dfd exit=0 (81 tests); test AiProviders pins |
+| A2 | `tools/ai_runner.py`: `probe`, `depth` (Depth-Anything-V2-Small ONNX), `segment` (rembg ISNet general/anime) | complete | A1 | cmd:<venv python> tools/ai_runner.py probe | cmd:ai setup probe + depth/segment runs @ 8679dfd exit=0 (onnxruntime 1.32.0, rembg 2.0.89) |
+| A3 | CLI: `ai status|setup`, `depth`, `segment`; doctor `ai_providers` field; capabilities examples | complete | A1,A2 | cmd:wpforge capabilities --brief | cmd:wpforge ai status/depth/segment @ 8679dfd exit=0; fresh PowerShell doctor+ai status ready |
+| A4 | Offline tests: missing-provider exit 3 JSON with fix, pins parse, status shape; verify payload checks the pins file | complete | A3 | cmd:python -I tests/run_tests.py | cmd:python -I tests/run_tests.py @ 8679dfd exit=0 (81 tests, 2 new); wpforge verify --quick failures [] |
+| A5 | Live proof: depth vs WE's own shipped depth map (correlation), segment coverage, then a real project: image -> depth -> depthparallax capture; segment -> mask -> masked effect capture + review | complete | A3 | cmd:wpforge capture <proof project> | cmd:depth correlation 0.9794 vs WE shipped map; proof captures capture_ok, shader_errors [], review alive |
+| A6 | Docs: README, PLAYBOOK, skill, AGENTS, THIRD-PARTY, COMMANDS regen, STATE/CHANGELOG/version 0.6.0 | complete | A5 | cmd:python -I tools/gen_docs.py --check | cmd:gen_docs --check exit=0 @ 8679dfd; AGENTS.md line approval-blocked, left unchanged (see STATE) |
+| A7 | Install.ps1 `-WithAi` switch + Hermes skill targets; real install on this machine; doctor from a fresh shell | complete | A6 | cmd:powershell -File Install.ps1 -WithAi | cmd:Install.ps1 -WithAi @ 8679dfd exit=0 (81 tests, skill into Hermes profiles, doctor ok, providers ready) |
+| A8 | Release 0.6.0: verify, commit, push, CI on exact SHA, alerts, tag, release, asset hash, install | complete | A7 | cmd:gh run list --commit <sha> | cmd:gh run list --commit 8679dfd @ 8679dfd exit=0 (ci 47618853682 6/6, CodeQL 47618852618, release 47618956291; alerts 0/0/0; sha256sum -c OK) |
 
 ## Decisions (tool evaluation, 2026-12-06)
 

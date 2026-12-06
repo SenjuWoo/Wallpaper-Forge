@@ -3,7 +3,7 @@
 - **Version**: 0.6.0 (source of truth `src/wpforge/__init__.py`)
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
-- **Last known good**: `v0.5.1` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.5.1); rollback `v0.5.0`.
+- **Last known good**: `v0.6.0` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.6.0); rollback `v0.5.1`.
 - **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder. Gate: `wpforge verify` (`--quick` offline, half a second); tests alone: `python -I tests/run_tests.py`.
 - **Install/update**: `git pull`, then `.\Install.ps1` (tests, agent skill, PATH, doctor verdict).
 - **Docs**: `python tools/gen_docs.py` regenerates `docs/COMMANDS.md`; `--check` fails when it is stale.
@@ -74,6 +74,34 @@
   desktop and confirmed by eye.
 - package reproducible (identical sha256 on rebuild); runtime files only.
 - not exercised: hours on the desktop, multi-monitor, GPU load measurement.
+
+## Evidence (0.6.0, 2026-12-06, Wallpaper Engine 2.8.52, Python 3.14)
+- structural: `wpforge verify --quick` and full `wpforge verify` exit 0 with `failures: []`; offline suite 81 OK
+  (2 new AiProviders tests: pins complete; missing provider is exit 3 JSON with the setup fix, stderr empty).
+- depth: the generated depth map correlates 0.9794 with the depth map WE itself ships in its stock
+  depthparallax preview on the same picture (direct = near bright; inverted -0.9794); CPU inference 0.37-0.49 s.
+- segment: live plumbing (hash-checked model downloads, matte PNG, `materials/masks/fg.tex`, masked effect
+  captures clean); coverage on a subject-less mountain landscape measured 0.47% - a salient-object model
+  behaving as designed; the command warns under 0.2% and points at shapes/`depth`.
+- compile + render: proof project from the stock preview picture - `depth` -> `depthparallax` capture_ok with
+  `shader_errors: []`; `segment` -> `glow-pulse --mask masks/fg` capture_ok; `review` says alive.
+- setup from zero: `wpforge ai setup` against an empty `WPFORGE_AI_ROOT` created the venv, installed the four
+  pins, downloaded all three models SHA-256-checked, ended with the runner probe ok (onnxruntime 1.32.0,
+  rembg 2.0.89), stderr empty; a `depth` run from that fresh root succeeded.
+- not exercised: pointer-driven depthparallax direction (capture cannot move the pointer; the convention is
+  proven against WE's shipped map instead); segment quality on a portrait/anime subject (only landscape
+  coverage measured live); DA3 / SAM 3 / SAM 2 / BiRefNet (evaluated, verdicts in `data/ai-providers.json`).
+
+## Release evidence (v0.6.0, commit 8679dfd)
+- Gate on the candidate: full `wpforge verify` exit 0, `failures: []` (two live template renders); offline suite 81 OK.
+- CI run 47618853682 green on 8679dfd (6/6 jobs); CodeQL run 47618852618 green; open Dependabot /
+  code-scanning / secret-scanning alerts: 0 / 0 / 0 after the push.
+- `release` run 47618956291 green; downloaded `wallpaper-forge-v0.6.0.zip` (463933 bytes) passes
+  `sha256sum -c SHA256SUMS`; `RECEIPT.json` names commit 8679dfd05f23; the zip carries `tools/ai_runner.py`,
+  `src/wpforge/aiprov.py` and `data/ai-providers.json`, and no model weights or venv.
+- `Install.ps1 -WithAi` exit 0 (81 tests OK; skill refreshed into claude/agents/Hermes default + named
+  profiles; `wpforge doctor: ok`; AI providers ready). Fresh PowerShell: `wpforge --version` prints 0.6.0 and
+  both `ai status` and `doctor` report depth+segment ready.
 
 ## Release evidence (v0.5.1, commit 59bbca5)
 - Docs only: the `isFinite` JS-uniform guard lesson folded into `docs/lessons/beach-nothing-to-see-here.md`;
