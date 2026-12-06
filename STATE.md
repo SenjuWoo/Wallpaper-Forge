@@ -3,7 +3,7 @@
 - **Version**: 0.5.1 (source of truth `src/wpforge/__init__.py`)
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
-- **Last known good**: `v0.5.0` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.5.0); rollback `v0.4.0`.
+- **Last known good**: `v0.5.1` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.5.1); rollback `v0.5.0`.
 - **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder. Gate: `wpforge verify` (`--quick` offline, half a second); tests alone: `python -I tests/run_tests.py`.
 - **Install/update**: `git pull`, then `.\Install.ps1` (tests, agent skill, PATH, doctor verdict).
 - **Docs**: `python tools/gen_docs.py` regenerates `docs/COMMANDS.md`; `--check` fails when it is stale.
@@ -25,8 +25,7 @@
   files, JSON usage errors with examples, `verify`, `capabilities --brief | <command>`, `plan` directions and motion
   rubric, cache pruning (current + previous), Steam through the registry, release manifest and receipt.
 - 0.5.1 (docs only): the `isFinite` JS-uniform guard lesson folded into `docs/lessons/beach-nothing-to-see-here.md`
-  (Interaction, scripted-input check, checklist); lessons inbox cleared. Local candidate 2026-12-05: offline suite
-  79 OK, `wpforge verify --quick` failures [] - release pending push.
+  (Interaction, scripted-input check, checklist); lessons inbox cleared; QUALITY.md added.
 - Templates: oled-aurora, shader-starter. Facts verified against Wallpaper Engine 2.8.52 (`data/we-facts.json`).
 - CI (Windows + Ubuntu, Python 3.10/3.14/3.15), reproducible release workflow, Dependabot, issue/PR templates.
 
@@ -68,6 +67,15 @@
   desktop and confirmed by eye.
 - package reproducible (identical sha256 on rebuild); runtime files only.
 - not exercised: hours on the desktop, multi-monitor, GPU load measurement.
+
+## Release evidence (v0.5.1, commit 59bbca5)
+- Docs only: the `isFinite` JS-uniform guard lesson folded into `docs/lessons/beach-nothing-to-see-here.md`;
+  lessons inbox cleared; QUALITY.md added (pre-push gate).
+- Local gate: offline suite 79 OK; `wpforge verify --quick` failures [] at 0.5.1. Live render not re-run (docs only).
+- CI run 47592584144 green on 59bbca5; release run 47592748066 green; downloaded `wallpaper-forge-v0.5.1.zip`
+  (448732 bytes, sha256 44986428...e17c) passes `sha256sum -c SHA256SUMS`; receipt names commit 59bbca59ba7c.
+  Open Dependabot / code-scanning / secret-scanning alerts: 0.
+- `Install.ps1` (79 tests OK, agent skill refreshed) ends with `wpforge doctor: ok`; `wpforge --version` prints 0.5.1.
 
 ## Release evidence (v0.5.0, commit 2584d41)
 - Gate on the candidate: `wpforge verify` exit 0, `failures: []`, two live renders; offline suite 79 OK; `sweep` exit 0
