@@ -32,6 +32,37 @@ def describe(e: BaseException) -> str:
     return str(e) or type(e).__name__
 
 
+def at_least(low: float, kind=int):
+    """argparse type: a number >= `low`. A zero frame count or a negative wait is a usage error with the reason, not a
+    crash deep inside a command."""
+    def conv(text: str):
+        import argparse
+        try:
+            v = kind(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"'{text}' is not {'a whole number' if kind is int else 'a number'}") from None
+        if not v >= low:                          # also refuses nan
+            raise argparse.ArgumentTypeError(f"{text} is too small (at least {low:g})")
+        return v
+    conv.__name__ = kind.__name__                 # argparse names the type in its messages
+    return conv
+
+
+def above(low: float):
+    """argparse type: a float strictly above `low` (a cycle length, a size, a grid step)."""
+    def conv(text: str):
+        import argparse
+        try:
+            v = float(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"'{text}' is not a number") from None
+        if not v > low:
+            raise argparse.ArgumentTypeError(f"{text} must be above {low:g}")
+        return v
+    conv.__name__ = "float"
+    return conv
+
+
 class _Lazy:
     __slots__ = ("_name", "_mod")
 

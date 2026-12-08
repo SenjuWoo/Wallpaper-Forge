@@ -246,5 +246,100 @@ class Verify(unittest.TestCase):
             self.assertEqual(json.loads(outs[0][1])["commit"], "abc")
 
 
+class Regressions07(unittest.TestCase):
+    """Defects reproduced in the 0.7.0 audit; each test failed on 0.6.0."""
+
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "tests"))
+        from test_scene import new_project
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = Path(self.tmp.name)
+        self.proj = new_project(self.d)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def scene(self):
+        return json.loads((self.proj / "scene.json").read_text(encoding="utf-8"))
+
+    def test_set_layer_angle_is_stored_in_radians(self):
+        code, r = run_cli("set-layer", str(self.proj), "picture", "--angle", "90")
+        self.assertEqual(code, 0, r)
+        self.assertEqual(r["angle"], 90.0)
+        self.assertAlmostEqual(float(self.scene()["objects"][0]["angles"].split()[2]), 1.5708, places=4)
+
+    def test_zero_or_negative_numbers_are_usage_errors(self):
+        for argv in (("sweep", str(self.proj), "--frames", "0"), ("capture", str(self.proj), "--wait", "-1"),
+                     ("sweep", str(self.proj), "--period", "0"), ("grid", str(self.proj), "--step", "0"),
+                     ("mask", str(self.proj), "m", "--size", "2"), ("capture", str(self.proj), "--frames", "x")):
+            code, r = run_cli(*argv)
+            self.assertEqual(code, 2, (argv, r))
+            self.assertNotIn("report", r)                      # never "this is a forge defect"
+
+    def test_grid_without_an_image_layer_is_a_usage_error(self):
+        p2 = self.d / "p2"
+        self.assertEqual(run_cli("new", "p2", "--into", str(p2))[0], 0)
+        code, r = run_cli("grid", str(p2))
+        self.assertEqual(code, 2, r)
+        self.assertIn("no image layer", r["error"])
+
+    def test_validate_names_missing_sound_and_font_files(self):
+        from wpforge import scene as S
+        (self.d / "a.ogg").write_bytes(b"OggS" + bytes(60))
+        S.add_sound(self.proj, self.d / "a.ogg")
+        (self.d / "f.ttf").write_bytes(b"TTF0" + bytes(60))
+        S.add_text(self.proj, None, "hi", font=str(self.d / "f.ttf"))
+        self.assertEqual(run_cli("validate", str(self.proj))[0], 0)
+        (self.proj / "sounds" / "a.ogg").unlink()
+        (self.proj / "fonts" / "f.ttf").unlink()
+        r = run_cli("validate", str(self.proj))[1]
+        text = " ".join(r["errors"] + r["warnings"])
+        self.assertIn("sound sounds/a.ogg missing", text)
+        self.assertIn("font fonts/f.ttf missing", text)
+
+    def test_dead_user_bindings_are_reported_in_both_forms(self):
+        sc = self.scene()
+        sc["objects"][0]["visible"] = {"user": "gone", "value": True}
+        sc["objects"][0]["alpha"] = {"user": {"name": "gone2", "condition": "1"}, "value": 1.0}
+        P.write_json(self.proj / "scene.json", sc)
+        code, r = run_cli("validate", str(self.proj))
+        self.assertEqual(code, 0, r)                           # the engine falls back to the start value: a warning
+        self.assertTrue(any("'gone'" in w for w in r["warnings"]) and any("'gone2'" in w for w in r["warnings"]), r)
+
+    def test_review_reads_a_script_bound_scale(self):
+        self.assertEqual(run_cli("add-script", str(self.proj), "picture", "scale", "pulse")[0], 0)
+        r = run_cli("review", str(self.proj))[1]
+        self.assertTrue(next(c for c in r["checks"] if c["id"] == "picture")["pass"], r)
+
+    def test_log_head_is_kept_when_read_from_the_start(self):
+        log = self.d / "log.txt"
+        log.write_bytes(b"2026-01-01T00:00:00Z, 7: first\nsecond\n")
+        inst = we.WEInstall(str(self.d), "0", None, str(self.d), str(self.d), str(log))
+        self.assertEqual(we.log_tail_before(inst, log.stat().st_size)[0], "2026-01-01T00:00:00Z, 7: first")
+
+    def test_capture_helper_timeout_is_reported_and_the_window_closed(self):
+        import subprocess
+        from unittest import mock
+        from wpforge import capture as C
+        log = self.d / "log.txt"
+        log.write_text("", encoding="utf-8")
+        inst = we.WEInstall(str(self.d), "0", "we.exe", str(self.d), str(self.d), str(log))
+
+        def boom(*a, **k):
+            raise subprocess.TimeoutExpired("powershell", 5)
+        with mock.patch.object(C.we, "is_running", return_value=True), mock.patch.object(C, "run_powershell", boom), \
+                mock.patch.object(C, "close_window", return_value=True) as closer:
+            r = C._capture(inst, self.proj, self.proj / "project.json", self.d / "out", 1, 0, 0, 64, 64, "wpf-t", True, 5, 5)
+        self.assertFalse(r["ok"])
+        self.assertTrue(r["closed"])
+        self.assertIn("5 s budget", r["error"])
+        closer.assert_called_once_with("wpf-t")
+
+    def test_bundle_path_is_read_from_either_machine_map_form(self):
+        from wpforge import capture as C
+        for line in (r"- This bundle: Z:\B\U", r"- This bundle (<bundle> below): Z:\B\U"):
+            self.assertEqual(C.BUNDLE_LINE.search("x\n" + line + "\n").group(1), r"Z:\B\U")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -585,7 +585,7 @@ def cover_margin(scene: dict, obj: dict) -> float | None:
     """How far the layer reaches past the canvas, as a share of the canvas (0 = exactly covers, negative = too small)."""
     try:
         cw, ch = canvas(scene)
-        sw, sh = (float(x) for x in str(obj.get("size", "")).split()[:2])
+        sw, sh = (float(x) for x in str(_plain(obj.get("size", ""))).split()[:2])
         sx, sy = (abs(float(x)) for x in str(_plain(obj.get("scale", "1 1 1"))).split()[:2])
         return round(min(sw * sx / cw, sh * sy / ch) - 1.0, 4)
     except (ValueError, TypeError):
@@ -622,7 +622,9 @@ def set_layer(project: Path, layer: str, x: float | None = None, y: float | None
         _put(obj, "visible", bool(visible))
         done["visible"] = bool(visible)
     if angle is not None:
-        _put(obj, "angles", P.vec([0, 0, float(angle)]))
+        # scene.json stores angles in radians (stock scenes: 3.142 = half a turn); the command takes degrees
+        import math
+        _put(obj, "angles", P.vec([0, 0, math.radians(float(angle))]))
         done["angle"] = float(angle)
     if parallax is not None:
         obj["parallaxDepth"] = P.vec([parallax, parallax])

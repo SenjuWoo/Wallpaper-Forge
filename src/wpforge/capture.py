@@ -210,19 +210,29 @@ try {
 """
 
 
-def lock_tool() -> Path | None:
-    """The machine lock tool, when one is installed: WPFORGE_LOCK_TOOL, or machine_lock.py of the AI starter bundle
-    (UABS_ROOT, or the bundle path its machine map records). Optional: without it captures run unlocked."""
-    cands = [os.environ.get("WPFORGE_LOCK_TOOL")]
-    if os.environ.get("UABS_ROOT"):
-        cands.append(str(Path(os.environ["UABS_ROOT"]) / "TOOLS" / "machine_lock.py"))
+# The bundle's machine map names its own folder on a line such as `- This bundle: <path>` or
+# `- This bundle (<bundle> below): <path>`: any label text before the first colon is accepted.
+BUNDLE_LINE = re.compile(r"^- This bundle\b[^:\n]*:\s*(.+?)\s*$", re.M)
+
+
+def bundle_roots() -> list[Path]:
+    """Folders the AI starter bundle may live in: UABS_ROOT, the path its machine map records, the default install."""
+    out = [os.environ.get("UABS_ROOT")]
     try:
-        text = (Path.home() / ".uabs" / "profile" / "MACHINE-MAP.md").read_text(encoding="utf-8", errors="replace")
-        m = re.search(r"^- This bundle:\s*(.+?)\s*$", text, re.M)
+        m = BUNDLE_LINE.search((Path.home() / ".uabs" / "profile" / "MACHINE-MAP.md").read_text(encoding="utf-8", errors="replace"))
         if m:
-            cands.append(str(Path(m.group(1)) / "TOOLS" / "machine_lock.py"))
+            out.append(m.group(1))
     except OSError:
         pass
+    if os.environ.get("LOCALAPPDATA"):
+        out.append(str(Path(os.environ["LOCALAPPDATA"]) / "Ultimate-AI-Starter-Bundle"))
+    return [Path(p) for p in out if p]
+
+
+def lock_tool() -> Path | None:
+    """The machine lock tool, when one is installed: WPFORGE_LOCK_TOOL, or machine_lock.py of the AI starter bundle.
+    Optional: without it captures run unlocked and say so (`lock` in the report, `machine_lock` in doctor)."""
+    cands = [os.environ.get("WPFORGE_LOCK_TOOL")] + [str(b / "TOOLS" / "machine_lock.py") for b in bundle_roots()]
     return next((Path(c) for c in cands if c and Path(c).is_file()), None)
 
 
@@ -336,6 +346,19 @@ def project_effects(project: Path) -> list[str]:
     return names
 
 
+def close_window(title: str) -> bool:
+    """Ask a top-level window with exactly this title to close (WM_CLOSE). True when one was found and asked."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.FindWindowW.restype = ctypes.c_void_p
+    user32.FindWindowW.argtypes = (ctypes.c_wchar_p, ctypes.c_wchar_p)
+    user32.PostMessageW.argtypes = (ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t)
+    h = user32.FindWindowW(None, title)
+    return bool(h) and bool(user32.PostMessageW(h, 0x0010, 0, 0))
+
+
 def unique_title() -> str:
     """One pop-out per run: Wallpaper Engine reuses a window by title, so a shared title lets a second capture replace the
     first one's content mid-run (frames of the wrong wallpaper, scored as if they were right)."""
@@ -413,7 +436,15 @@ def _capture(inst, project: Path, entry: Path, out_dir: Path, frames: int, inter
                "-width", str(width), "-height", str(height), "-x", "80", "-y", "60"]
     env = {"WPF_TITLE": title, "WPF_OUT": out_dir, "WPF_FRAMES": frames, "WPF_INTERVAL": interval_ms, "WPF_CLOSE": "1" if close else "0",
            "WPF_SETTLE": wait_ms, "WPF_WINDOW_TIMEOUT": window_timeout_s, "WPF_EXE": inst.exe, "WPF_ARGS": "\n".join(control)}
-    r = run_powershell(PS_SCRIPT, env, timeout=budget)
+    try:
+        r = run_powershell(PS_SCRIPT, env, timeout=budget)
+    except subprocess.TimeoutExpired:
+        # the helper is killed by the timeout; its pop-out is not, so close it by its (unique) title
+        closed = close_window(title)
+        return {"ok": False, "error": f"the capture helper did not finish within its {budget} s budget", "window": title,
+                "closed": closed, "we_started": started, "log": we.log_tail_since(inst, log_off)[-40:],
+                "fix": "check that Wallpaper Engine responds (tray icon) and the machine is not overloaded, then capture again"
+                       + ("" if closed else f"; close the window titled {title} by hand")}
     log_lines = we.log_tail_since(inst, log_off)
     if r.returncode != 0:
         fail = {"ok": False, "error": (r.stderr or "capture failed").strip(), "log": log_lines[-40:], "we_started": started, "window": title}

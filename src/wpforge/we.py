@@ -163,10 +163,12 @@ def log_tail_before(inst: WEInstall, offset: int, span: int = 262144) -> list[st
     p = Path(inst.log)
     if not p.is_file():
         return []
+    start = max(0, offset - span)
     with p.open("rb") as f:
-        f.seek(max(0, offset - span))
-        data = f.read(min(span, offset))
-    return data.decode("utf-8", errors="replace").splitlines()[1:]
+        f.seek(start)
+        data = f.read(offset - start)
+    lines = data.decode("utf-8", errors="replace").splitlines()
+    return lines[1:] if start else lines            # a read from the middle starts inside a line: drop that part
 
 
 def log_size(inst: WEInstall) -> int:

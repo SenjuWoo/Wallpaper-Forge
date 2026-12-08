@@ -5,6 +5,7 @@ video projects (entry file, title, preview). The OLED scene rules apply to proje
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from . import assets as A
@@ -47,6 +48,27 @@ def _pass_keys(proj: Path, assets: Path | None, effect_json: dict) -> list[dict 
     return out
 
 
+def user_key(v) -> str | None:
+    """The user property a value is bound to: {"user": "key"} or {"user": {"name": "key", "condition": ...}}."""
+    u = v.get("user") if isinstance(v, dict) else None
+    return u.get("name") if isinstance(u, dict) else u
+
+
+def _bindings(node, path: str):
+    """(where, property key) for every user binding anywhere under a layer: layer properties, effect visibility and
+    values, script options, particle overrides."""
+    if isinstance(node, dict):
+        key = user_key(node)
+        if key is not None:
+            yield path, key
+        for k, v in node.items():
+            if k != "user":
+                yield from _bindings(v, f"{path}.{k}" if path else str(k))
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            yield from _bindings(v, f"{path}[{i}]")
+
+
 def _check_effects(proj: Path, assets: Path | None, o: dict, props: dict, errors: list, warnings: list) -> None:
     lname = o.get("name")
     for e in o.get("effects", []) or []:
@@ -83,12 +105,9 @@ def _check_effects(proj: Path, assets: Path | None, o: dict, props: dict, errors
             for k, v in (ps.get("constantshadervalues") or {}).items():
                 if keys is not None and k not in keys:
                     errors.append(f"layer {lname!r} effect {ef}: value '{k}' is not a material key of the shader ({', '.join(keys)})")
-                if isinstance(v, dict) and "user" in v:
-                    uname = v["user"] if isinstance(v["user"], str) else v["user"].get("name")
-                    if uname not in props:
-                        errors.append(f"layer {lname!r}: '{k}' bound to unknown user property '{uname}'")
-                    elif keys and keys.get(k, {}).get("type") == "color" and props[uname].get("type") != "color":
-                        errors.append(f"'{k}' is a colour uniform bound to a {props[uname].get('type')} property")
+                uname = user_key(v)
+                if uname in props and keys and keys.get(k, {}).get("type") == "color" and props[uname].get("type") != "color":
+                    errors.append(f"'{k}' is a colour uniform bound to a {props[uname].get('type')} property")
             for t in ps.get("textures") or []:
                 if t and not _exists(proj, assets, f"materials/{t}.tex"):
                     (errors if assets else warnings).append(f"layer {lname!r} effect {ef}: texture materials/{t}.tex missing")
@@ -186,5 +205,20 @@ def validate(proj: Path, assets: Path | None = None, oled: bool = True, profile:
             _check_image(proj, assets, o, errors, warnings)
         if o.get("particle") and not _exists(proj, assets, o["particle"]):
             (errors if assets else warnings).append(f"layer {o.get('name')!r}: particle system {o['particle']} missing")
+        # files a sound or text layer loads at run time (a missing one is skipped silently by the engine)
+        sounds = o.get("sound")
+        for snd in (sounds if isinstance(sounds, list) else [sounds] if isinstance(sounds, str) else []):
+            if snd and not _exists(proj, assets, snd):
+                (errors if assets else warnings).append(f"layer {o.get('name')!r}: sound {snd} missing")
+        font = o.get("font") if "text" in o else None
+        if isinstance(font, str) and font and not font.startswith("systemfont_") and not _exists(proj, assets, font):
+            (errors if assets else warnings).append(f"layer {o.get('name')!r}: font {font} missing")
+        for where, key in _bindings(o, ""):
+            if key not in props:
+                # an effect value bound to nothing has always been an error here; elsewhere the engine falls back to the
+                # start value and the scene loads (seen on a published Workshop scene), so it is a dead setting: warn
+                hard = bool(re.search(r"(^|\.)constantshadervalues\.[^.\[]+$", where))
+                (errors if hard else warnings).append(f"layer {o.get('name')!r}: {where} bound to unknown user property '{key}'"
+                                                      + ("" if hard else " (dead binding: the layer always uses its start value)"))
         _check_effects(proj, assets, o, props, errors, warnings)
     return {"ok": not errors, "errors": errors, "warnings": warnings, "info": info}

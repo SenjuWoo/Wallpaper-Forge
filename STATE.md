@@ -10,9 +10,8 @@
 - **Logs**: JSON on stdout; capture/sweep reports in `<project>/.wpforge/captures/<ts>/capture.json`; engine log `<Wallpaper Engine>/log.txt`.
 
 ## NEXT ACTION
-- Nothing is in flight. Start with `wpforge verify` (it must end with `failures: []`), then take the first item under
-  "Next / open". `PLAN.md` holds the 0.6.0 AI-provider plan with its evidence. Read `docs/lessons/cold-acceptance-0.4.md` before
-  changing recipes, routes or the skill, and rerun a cold small-model test after any change to them.
+- 0.7.0 owner audit in progress: work the rows of `PLAN.md` top to bottom (B1..R2), each verified by its `Verify`
+  column; the ranked findings with their reproductions are under PLAN.md Decisions.
 
 ## Done
 - CLI: doctor, capabilities, plan, facts, templates, template-check, new, validate, lint, capture, sweep, oled-check, apply, bump, package.

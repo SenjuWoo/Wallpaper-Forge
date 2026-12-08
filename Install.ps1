@@ -32,10 +32,11 @@ if ($env:LOCALAPPDATA) {
 }
 $bundle = $null
 $cands = @($env:UABS_ROOT, (Join-Path $env:LOCALAPPDATA 'Ultimate-AI-Starter-Bundle'))
-# The AI bundle records its own location in the machine map ("This bundle: <path>").
+# The AI bundle records its own location in the machine map ("- This bundle: <path>" or
+# "- This bundle (<bundle> below): <path>"; any label before the first colon).
 $map = Join-Path $env:USERPROFILE '.uabs\profile\MACHINE-MAP.md'
 if (Test-Path $map) {
-  $m = Select-String -Path $map -Pattern '^- This bundle:\s*(.+?)\s*$' | Select-Object -First 1
+  $m = Select-String -Path $map -Pattern '^- This bundle\b[^:]*:\s*(.+?)\s*$' | Select-Object -First 1
   if ($m) { $cands += $m.Matches[0].Groups[1].Value }
 }
 foreach ($c in $cands) {
@@ -93,7 +94,8 @@ if ($bundle) {
   $key.Close()
 }
 & (Join-Path $root 'wpforge.cmd') doctor | Out-Null
-$verdict = @{ 0 = 'ok'; 1 = 'forge check failed'; 3 = 'forge ok, Wallpaper Engine or capture tooling missing' }[$LASTEXITCODE]
+$verdict = @{ 0 = 'ok'; 1 = 'forge check failed'; 2 = 'usage error (the launcher could not run doctor)'; 3 = 'forge ok, Wallpaper Engine or capture tooling missing' }[$LASTEXITCODE]
+if (-not $verdict) { $verdict = 'unexpected exit code' }
 Write-Host "wpforge doctor: $verdict (exit $LASTEXITCODE). Details: wpforge doctor"
 if ($WithAi) {
   Write-Host '== AI providers (depth + segmentation): installing into the isolated venv =='

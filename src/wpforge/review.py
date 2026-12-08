@@ -198,11 +198,11 @@ def review(project: Path, assets: Path | None = None) -> dict:
                     pass
 
     def covers(o: dict) -> bool:
-        try:
-            sw, sh = (float(x) for x in str(o.get("size", "0 0")).split()[:2])
-            sx, sy = (abs(float(x)) for x in str(o.get("scale", "1 1 1")).split()[:2])
+        try:                              # size or scale may be wrapped by a script or a user binding: use the start value
+            sw, sh = (float(x) for x in str(S._plain(o.get("size", "0 0"))).split()[:2])
+            sx, sy = (abs(float(x)) for x in str(S._plain(o.get("scale", "1 1 1"))).split()[:2])
             return sw * sx >= cw - 2 and sh * sy >= ch - 2
-        except ValueError:
+        except (ValueError, TypeError):
             return False
 
     scripts = _scripts(objs)

@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__, cli_scene, project as P
-from .core import EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_ENV, CliError, describe, lazy, powershell_exe
+from .core import EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_ENV, CliError, above, at_least, describe, lazy, powershell_exe
 
 # loaded on first use: `wpforge --help`, `plan` and `facts` never pay for the capture or texture code
 C, oled, S, shader, T, X, V, we, AI = (lazy(n) for n in ("capture", "oled", "scene", "shader", "templates", "tex", "validate", "we", "aiprov"))
@@ -533,7 +533,11 @@ def cmd_tex(a) -> int:
     else:
         probe = _probe_video(src)
         if a.size:
-            w, h = (int(v) for v in a.size.lower().split("x"))
+            try:
+                w, h = (int(v) for v in a.size.lower().split("x"))
+                assert w > 0 and h > 0
+            except (ValueError, AssertionError):
+                raise CliError(f"--size {a.size}: write WxH, e.g. 1920x1080", EXIT_USAGE) from None
         elif probe.get("width"):
             w, h = probe["width"], probe["height"]
         else:
@@ -551,12 +555,12 @@ def cmd_tex(a) -> int:
                          "the effect's dependencies"})
 
 
-def _ai_target(a, what: str):
-    """(project|None, layer|None, image Path|None, error-code) for depth/segment: a file is standalone mode,
-    anything else is a project whose first image layer (or --layer) supplies the picture."""
+def _ai_target(a):
+    """(project | None, layer | None, image Path) for depth/segment: a file is standalone mode, anything else is a
+    project whose first image layer (or --layer) supplies the picture."""
     p = Path(a.target)
     if p.is_file():
-        return None, None, p, None
+        return None, None, p
     proj = _project(a.target)
     scene = P.read_json(proj / "scene.json")
     layer = S.find_layer(scene, a.layer) if getattr(a, "layer", None) else \
@@ -567,7 +571,7 @@ def _ai_target(a, what: str):
     src = cli_scene.layer_source(proj, layer, proj / ".wpforge" / "ai")
     if not src:
         raise CliError(f"that layer's picture cannot be read back in {proj.name}; pass the image file", EXIT_FAIL)
-    return proj, layer, src, None
+    return proj, layer, src
 
 
 def cmd_ai(a) -> int:
@@ -582,7 +586,7 @@ def cmd_ai(a) -> int:
 
 
 def cmd_depth(a) -> int:
-    proj, layer, src, _ = _ai_target(a, "depth")
+    proj, layer, src = _ai_target(a)
     out_png = Path(a.out) if a.out else (proj / ".wpforge" / f"{a.name}.png" if proj else src.with_name(src.stem + "_depth.png"))
     rep = AI.run_task("depth", src, out_png, *(["--invert"] if a.invert else []))
     out = {"command": "depth", **rep, "source": str(src), "out": str(out_png),
@@ -602,7 +606,7 @@ def cmd_depth(a) -> int:
 
 
 def cmd_segment(a) -> int:
-    proj, layer, src, _ = _ai_target(a, "segment")
+    proj, layer, src = _ai_target(a)
     if proj and not a.name:
         return emit({"command": "segment", "error": "in a project, give the mask name: wpforge segment <project> <mask-name>"}, EXIT_USAGE)
     if not proj and a.name:
@@ -680,8 +684,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("name", help="project folder name (ignored with --into)")
     sp.add_argument("--template", default="oled-aurora", help="template id (default oled-aurora)")
     sp.add_argument("--title", help="wallpaper title")
-    sp.add_argument("--width", type=int, help="canvas width (default from template)")
-    sp.add_argument("--height", type=int, help="canvas height")
+    sp.add_argument("--width", type=at_least(2), help="canvas width (default from template)")
+    sp.add_argument("--height", type=at_least(2), help="canvas height")
     sp.add_argument("--into", help="existing or new folder to build in")
     sp.add_argument("--force", action="store_true", help="replace an existing scene with layers (backup kept in .wpforge)")
     sp.add_argument("--image", help="start from a still picture (PNG/JPEG) instead of a template: it becomes the first layer")
@@ -699,11 +703,11 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("capture", cmd_capture, "Render in a WE pop-out window, grab PNG frames, run the OLED gate (desktop untouched)",
              'wpforge capture lake_dusk --preview')
     sp.add_argument("project", help="project folder or name")
-    sp.add_argument("--frames", type=int, default=4, help="frames to grab (default 4)")
-    sp.add_argument("--interval", type=int, default=2000, help="ms between frames (default 2000)")
-    sp.add_argument("--wait", type=int, default=6000, help="ms to wait for load (default 6000)")
-    sp.add_argument("--width", type=int, help="window width (default: the canvas's shape inside 1920x1080)")
-    sp.add_argument("--height", type=int, help="window height")
+    sp.add_argument("--frames", type=at_least(1), default=4, help="frames to grab (default 4)")
+    sp.add_argument("--interval", type=at_least(0), default=2000, help="ms between frames (default 2000)")
+    sp.add_argument("--wait", type=at_least(0), default=6000, help="ms to wait for load (default 6000)")
+    sp.add_argument("--width", type=at_least(2), help="window width (default: the canvas's shape inside 1920x1080)")
+    sp.add_argument("--height", type=at_least(2), help="window height")
     sp.add_argument("--out", help="output folder (default <project>/.wpforge/captures/<ts>)")
     sp.add_argument("--preview", action="store_true", help="write preview.jpg and set it in project.json")
     sp.add_argument("--no-gate", action="store_true", help="report OLED metrics without failing on them")
@@ -714,11 +718,11 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("sweep", cmd_sweep, "Gate the whole animation cycle: temp copy with a shortened PERIOD, frames across one cycle",
              'wpforge sweep lake_dusk --frames 16')
     sp.add_argument("project", help="project folder or name")
-    sp.add_argument("--period", type=float, default=40.0, help="compressed cycle length in seconds (default 40)")
-    sp.add_argument("--frames", type=int, default=16, help="frames across the cycle (default 16)")
-    sp.add_argument("--wait", type=int, default=6000, help="ms to wait for load (default 6000)")
-    sp.add_argument("--width", type=int, help="window width (default: the canvas's shape inside 1920x1080)")
-    sp.add_argument("--height", type=int, help="window height")
+    sp.add_argument("--period", type=above(0), default=40.0, help="compressed cycle length in seconds (default 40)")
+    sp.add_argument("--frames", type=at_least(1), default=16, help="frames across the cycle (default 16)")
+    sp.add_argument("--wait", type=at_least(0), default=6000, help="ms to wait for load (default 6000)")
+    sp.add_argument("--width", type=at_least(2), help="window width (default: the canvas's shape inside 1920x1080)")
+    sp.add_argument("--height", type=at_least(2), help="window height")
     sp.add_argument("--out", help="output folder (default <project>/.wpforge/captures/sweep-<ts>)")
     sp.add_argument("--no-gate", action="store_true", help="report without failing")
     sp.add_argument("--keep-open", action="store_true", help="leave the pop-out window open")
@@ -731,7 +735,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("apply", cmd_apply, "Set the project as the desktop wallpaper (explicit; changes the user's wallpaper)",
              'wpforge apply lake_dusk --monitor 0')
     sp.add_argument("project", help="project folder or name")
-    sp.add_argument("--monitor", type=int, default=0, help="monitor index (default 0)")
+    sp.add_argument("--monitor", type=at_least(0), default=0, help="monitor index (default 0)")
     sp = add("bump", cmd_bump, "Validate, snapshot runtime files as last known good, set VERSION, prepend CHANGELOG.txt",
              'wpforge bump lake_dusk 1.1.0 --note "slower water"')
     sp.add_argument("project", help="project folder or name")

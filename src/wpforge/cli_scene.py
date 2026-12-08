@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from . import project as P
-from .core import EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_ENV, CliError, describe, lazy
+from .core import EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_ENV, CliError, above, at_least, describe, lazy
 
 A, imaging, M, R, S, tex, we = (lazy(n) for n in ("assets", "imaging", "mask", "review", "scene", "tex", "we"))
 
@@ -342,16 +342,20 @@ def register(add, emit, project_of) -> None:
     def cmd_grid(a) -> int:
         if not imaging.available():
             return emit({"command": "grid", "error": "grid needs Windows PowerShell (System.Drawing)"}, EXIT_ENV)
+        import tempfile
         src = Path(a.image)
+        home = Path(tempfile.gettempdir())
         if not src.is_file():
             proj = project_of(a.image)
             scene = P.read_json(proj / "scene.json")
-            layer = S.find_layer(scene, a.layer) if a.layer else next(o for o in scene["objects"] if S.layer_kind(o) == "image")
+            layer = S.find_layer(scene, a.layer) if a.layer else next((o for o in scene["objects"] if S.layer_kind(o) == "image"), None)
+            if layer is None:
+                return emit({"command": "grid", "error": f"{proj.name} has no image layer to draw the grid on",
+                             "fix": "pass an image file, or add a picture first: wpforge add-image <project> <picture>"}, EXIT_USAGE)
             src = layer_source(proj, layer, proj / ".wpforge" / "masks" / "_layers")
             if not src:
                 return emit({"command": "grid", "error": "that layer's picture cannot be read back; pass the image file"}, EXIT_FAIL)
-        import tempfile
-        home = project_of(a.image) / ".wpforge" if not Path(a.image).is_file() else Path(tempfile.gettempdir())
+            home = proj / ".wpforge"
         out = Path(a.out) if a.out else home / f"grid-{src.stem}.jpg"
         r = imaging.grid(src, out, step=a.step)
         return emit({"command": "grid", **r, "how": "x runs 0..1 left to right, y 0..1 top to bottom; read region corners off the "
@@ -455,7 +459,7 @@ def register(add, emit, project_of) -> None:
     sp.add_argument("text", help="the text (\\n for a new line); a text script replaces it at run time")
     sp.add_argument("--x", type=float, help="centre x in canvas pixels from the left (default: centre)")
     sp.add_argument("--y", type=float, help="centre y in canvas pixels from the top (default: centre)")
-    sp.add_argument("--size", type=float, default=32, help="point size (default 32)")
+    sp.add_argument("--size", type=above(0), default=32, help="point size (default 32)")
     sp.add_argument("--font", default="systemfont_arial", help="systemfont_<name>, a bundled font name, or a .ttf/.otf file")
     sp.add_argument("--color", default="1 1 1", help="\"r g b\" 0..1 (default white)")
     sp.add_argument("--alpha", type=float, default=1.0, help="opacity 0..1")
@@ -478,7 +482,7 @@ def register(add, emit, project_of) -> None:
     sp.add_argument("--value", help="start value")
     sp.add_argument("--min", type=float, default=0.0, help="slider minimum")
     sp.add_argument("--max", type=float, default=1.0, help="slider maximum")
-    sp.add_argument("--step", type=float, default=0.01, help="slider step")
+    sp.add_argument("--step", type=above(0), default=0.01, help="slider step")
     sp.add_argument("--option", action="append", metavar="label=value", help="combo entry; repeatable")
     sp.add_argument("--bind", action="append", metavar="TARGET", help="<layer>.<property> | <layer>.effect<id>[.<value>] | <layer>.script.<property>.<option> | <layer>.particle.<override>; repeatable")
     sp = add("mask", guard("mask", cmd_mask), "Make an effect mask from shapes (0..1 coordinates of the layer image) or from a PNG; writes an overlay to look at",
@@ -488,14 +492,14 @@ def register(add, emit, project_of) -> None:
     sp.add_argument("--shapes", help="JSON list of shapes (ellipse, rect, polygon, gradient) or @file.json")
     sp.add_argument("--image", help="a PNG whose red channel is the mask (from a segmentation or paint tool)")
     sp.add_argument("--layer", help="layer the mask is for (default: the first image layer)")
-    sp.add_argument("--size", type=int, default=512, help="long side of the mask in pixels (default 512; masks are soft)")
+    sp.add_argument("--size", type=at_least(8), default=512, help="long side of the mask in pixels (default 512; masks are soft)")
     sp.add_argument("--flow", type=float, help="make a flow map instead: direction in degrees (0 right, 90 up) for waterflow, shake, fire")
     sp = add("grid", guard("grid", cmd_grid), "Draw a labelled 0..1 coordinate grid over an image so regions can be written down as mask shapes",
              'wpforge grid lake_dusk')
     sp.add_argument("image", help="image file, or a project (then --layer picks the layer)")
     sp.add_argument("--layer", help="layer name when the first argument is a project")
     sp.add_argument("--out", help="output JPEG (default: temp folder)")
-    sp.add_argument("--step", type=float, default=0.1, help="grid spacing (default 0.1)")
+    sp.add_argument("--step", type=above(0), default=0.1, help="grid spacing (default 0.1)")
     sp = add("set-layer", guard("set-layer", cmd_set_layer), "Move, scale, fade, rename or reorder a layer",
              'wpforge set-layer lake_dusk picture --scale-by 1.04')
     sp.add_argument("project", help="project folder or name")
@@ -515,7 +519,7 @@ def register(add, emit, project_of) -> None:
     sp.add_argument("project", help="project folder or name")
     sp.add_argument("--x", type=float, help="centre x in canvas pixels from the left (default: centre)")
     sp.add_argument("--y", type=float, help="centre y in canvas pixels from the top (default: centre)")
-    sp.add_argument("--size", type=float, default=600, help="diameter in canvas pixels (default 600)")
+    sp.add_argument("--size", type=above(0), default=600, help="diameter in canvas pixels (default 600)")
     sp.add_argument("--color", default="1 0.9 0.7", help="\"r g b\" 0..1 (default warm white)")
     sp.add_argument("--alpha", type=float, default=0.4, help="strength 0..1 (default 0.4)")
     sp.add_argument("--name", help="layer name (default light)")
