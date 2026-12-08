@@ -82,8 +82,10 @@ def segment(image, out, model_name="general", invert=False):
         import numpy as np
         im = Image.fromarray(255 - np.asarray(im, dtype=np.uint8), mode="L")
     im.save(out)
+    import numpy as np
+    coverage = float((np.asarray(im, dtype=np.uint8) > 128).mean())   # share of the picture the matte keeps
     return emit({"ok": True, "task": "segment", "seconds": round(time.time() - t, 2),
-                 "size": list(im.size), "model": rembg_name, "inverted": invert})
+                 "size": list(im.size), "coverage": round(coverage, 4), "model": rembg_name, "inverted": invert})
 
 
 def main(argv):

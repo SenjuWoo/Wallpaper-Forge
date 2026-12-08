@@ -111,6 +111,15 @@ def payload_failures() -> list[dict]:
             out.append(_fail("payload", "tools/ai_runner.py", "the AI provider runner is not shipped"))
         if not spec.get("pip"):
             out.append(_fail("payload", "data/ai-providers.json", "no pip pins"))
+        pinned = [str(x) for x in spec.get("pip", [])] + [str(x) for x in spec.get("constraints", [])]
+        if not spec.get("constraints"):
+            out.append(_fail("payload", "data/ai-providers.json", "no constraints: transitive packages would float"))
+        for req in pinned:
+            if req.count("==") != 1 or not req.split("==")[1]:
+                out.append(_fail("payload", "data/ai-providers.json", f"{req!r} is not an exact pin (name==version)"))
+        names = [r.split("==")[0].lower().replace("_", "-") for r in pinned]
+        for dup in sorted({n for n in names if names.count(n) > 1}):
+            out.append(_fail("payload", "data/ai-providers.json", f"package {dup!r} is pinned twice"))
         ids = [m.get("id") for m in spec.get("models", [])]
         for m in spec.get("models", []):
             sha = m.get("sha256", "")

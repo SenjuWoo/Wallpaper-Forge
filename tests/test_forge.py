@@ -345,6 +345,9 @@ class AiProviders(unittest.TestCase):
         from wpforge import aiprov
         spec = aiprov.pins()
         self.assertTrue(spec["pip"])
+        self.assertGreater(len(spec["constraints"]), 20)                 # the transitive set is held too
+        for req in spec["pip"] + spec["constraints"]:
+            self.assertRegex(req, r"^[A-Za-z0-9._-]+==[0-9][^=]*$")
         self.assertTrue((ROOT / "tools" / "ai_runner.py").is_file())
         self.assertEqual({m["task"] for m in spec["models"]}, {"depth", "segment"})
         for m in spec["models"]:

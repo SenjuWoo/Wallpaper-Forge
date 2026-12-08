@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.7.0] - 2026-12-08
+Owner audit: every 0.6.0 claim re-checked, eleven defects fixed with regression tests, the slow paths made fast, a GPU
+load probe in `capture` and two new OLED templates.
+
+### Added
+- **Templates `oled-starfield`** (a slow flight through eight depth layers of stars around a wandering vanishing point,
+  warp streaks along the line to it, meteor slots) **and `neon-geometry`** (nested regular polygons as thin neon tubes
+  turning against each other, each with a pulse of light running round it). Both are periodic in their `PERIOD`, cut
+  glows to exact black and pass the full OLED gate live (starfield: true black 95%, APL 0.2%, motion 0.92; neon: true
+  black 86%, APL 0.8%, motion 0.90). `wpforge verify` renders them with the others.
+- **GPU load in every `capture` / `sweep` report** (`gpu`): an `nvidia-smi` sample before the pop-out opens, then one
+  every 500 ms while it renders; mean, peak and change, labelled machine-wide. Without NVIDIA tools the field says so.
+- `data/ai-providers.json` `constraints`: every transitive package of the proven AI venv held to an exact version and
+  passed to pip as a constraints file. `verify` fails a pin that is not `name==version` or a package pinned twice.
+
+### Fixed
+- The machine screen lock was silently off for every capture since the machine map changed its bundle line to
+  `- This bundle (<bundle> below): <path>`. Both forms are read, plus `UABS_ROOT` and `%LOCALAPPDATA%`; `Install.ps1`
+  too.
+- `set-layer --angle` wrote degrees where scene.json holds radians (stock scenes store 3.142 for a half turn): a
+  90 degree turn rendered as about 5157 degrees.
+- `validate` passed a project whose sound file or text-layer font was missing.
+- `validate` checked user-property bindings only on effect values. Bindings anywhere (layer values, effect visibility,
+  script options, particle overrides, both the string and the `{"name": ...}` form) are now checked; a binding to an
+  unknown property outside effect values is a warning, because the engine then keeps the start value.
+- `review` failed the cover check when the picture's scale was driven by a script or a user property.
+- Zero or negative `--frames`, `--interval`, `--wait`, `--period`, `--size`, `--step`, `--width`, `--height`,
+  `--monitor` were reported as forge defects (`sweep --frames 0`: ZeroDivisionError); they are usage errors (exit 2).
+- `grid` on a project with no image layer was reported as a forge defect (StopIteration); it is a usage error with
+  the fix.
+- `capture`: a PowerShell helper past its time budget crashed with an unhandled timeout and could leave the pop-out
+  open. It is now a capture failure naming the budget, with the window closed by its title.
+- The engine log read before a capture dropped its first line even when it read from the start of the file, so an
+  instance id could be missing from the known set.
+- `Install.ps1` printed an empty verdict when the launcher exited 2.
+- `tex video --size` with a bad value was reported as a forge defect.
+
+### Changed
+- `segment`: the runner measures matte coverage while it holds the matte in memory; the command no longer decodes the
+  1080p PNG again in pure Python (1.77 s on a real 1920x1080 matte, now none).
+- `tex.read_png` decodes row filters as whole-row operations (bytewise add without carries for "up", running sums for
+  "sub", lookup tables for palettes): 3.4 times faster on that matte with byte-identical output, which also speeds up
+  `review` on every mask PNG.
+- `review` reads only the header of each `.tex` for texture memory (14.7 ms -> 0.8 ms on a 58 MB project).
+
 ## [0.6.0] - 2026-12-06
 Optional AI providers: generated depth and foreground mattes, behind the same JSON CLI. The core stays
 standard-library only; providers are an isolated venv installed once by `wpforge ai setup`.

@@ -335,6 +335,23 @@ class Regressions07(unittest.TestCase):
         self.assertIn("5 s budget", r["error"])
         closer.assert_called_once_with("wpf-t")
 
+    def test_gpu_probe_reports_idle_and_delta_or_says_why_not(self):
+        from unittest import mock
+        from wpforge import capture as C
+        with mock.patch.dict(os.environ, {"WPFORGE_NVIDIA_SMI": ""}), mock.patch("shutil.which", return_value=None):
+            g = C.GpuProbe()
+            g.start(); g.stop()
+            self.assertEqual(g.report()["available"], False)
+        self.assertEqual(C.GpuProbe._parse("0, NVIDIA GeForce RTX 4080 SUPER, 7, 1830"), ("NVIDIA GeForce RTX 4080 SUPER", 7.0, 1830.0))
+        self.assertIsNone(C.GpuProbe._parse("1, Other, 5, 10"))
+        self.assertIsNone(C.GpuProbe._parse("0, X, [N/A], 10"))
+        g = C.GpuProbe()
+        g.exe, g.idle, g.samples = "nvidia-smi", ("G", 5.0, 1000.0), [("G", 20.0, 1100.0), ("G", 40.0, 1300.0)]
+        r = g.report()
+        self.assertEqual(r["during"], {"util_mean_pct": 30.0, "util_peak_pct": 40.0, "mem_peak_mb": 1300.0})
+        self.assertEqual(r["delta"], {"util_mean_pct": 25.0, "mem_peak_mb": 300})
+        self.assertIn("machine-wide", r["scope"])
+
     def test_bundle_path_is_read_from_either_machine_map_form(self):
         from wpforge import capture as C
         for line in (r"- This bundle: Z:\B\U", r"- This bundle (<bundle> below): Z:\B\U"):

@@ -54,7 +54,8 @@ def _texture_mb(project: Path) -> tuple[float, list]:
     total, rows = 0, []
     for f in (project / "materials").rglob("*.tex") if (project / "materials").is_dir() else []:
         try:
-            i = tex.info(f.read_bytes())
+            with f.open("rb") as fh:              # format and sizes sit in the first 42 bytes: skip the mip data
+                i = tex.info(fh.read(128))
             w, h = (i.get("image") or i.get("texture") or [0, 0])[:2]
         except (ValueError, OSError, KeyError, IndexError, TypeError):
             continue

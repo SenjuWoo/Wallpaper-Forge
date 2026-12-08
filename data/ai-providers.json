@@ -6,6 +6,35 @@
     "pillow==13.0.0",
     "rembg==2.0.89"
   ],
+  "constraints_comment": "Exact versions of every transitive package of the proven set (pip freeze of a working venv, Windows / Python 3.14). Passed to pip as a constraints file: a dependency release can no longer change what ai setup installs. A package a platform does not need is ignored.",
+  "constraints": [
+    "attrs==26.1.0",
+    "certifi==2026.11.20",
+    "charset-normalizer==3.5.3",
+    "colorama==0.4.6",
+    "flatbuffers==25.12.19",
+    "idna==3.21",
+    "ImageIO==2.38.2",
+    "jsonschema==4.26.0",
+    "jsonschema-specifications==2025.9.1",
+    "lazy-loader==0.6",
+    "llvmlite==0.50.0",
+    "networkx==3.7",
+    "numba==0.68.1",
+    "packaging==26.4",
+    "platformdirs==4.14.9",
+    "pooch==1.9.0",
+    "protobuf==7.36.2",
+    "PyMatting==1.1.16",
+    "referencing==0.37.0",
+    "requests==2.34.2",
+    "rpds-py==2026.9.1",
+    "scikit-image==0.26.0",
+    "scipy==1.18.1",
+    "tifffile==2026.11.26",
+    "tqdm==4.70.1",
+    "urllib3==2.8.0"
+  ],
   "models": [
     {
       "id": "depth-anything-v2-small",
@@ -41,9 +70,33 @@
     }
   ],
   "evaluated_not_integrated": [
-    {"name": "Depth Anything 3", "source": "https://github.com/ByteDance-Seed/depth-anything-3", "license": "Apache-2.0", "verdict": "safe-reference", "why": "Better geometry than V2 but needs a multi-GB torch install and has no canonical pinned ONNX export; recheck when one exists."},
-    {"name": "SAM 3", "source": "https://github.com/facebookresearch/sam3", "license": "custom SAM licence", "verdict": "reject-install", "why": "Gated checkpoints, non-Apache licence, ~3 GB across three ONNX graphs. Recheck if weights land under a permissive licence with a pinned ONNX export."},
-    {"name": "SAM 2", "source": "https://github.com/facebookresearch/sam2", "license": "Apache-2.0", "verdict": "safe-reference", "why": "Point/box prompts fit the grid workflow, but no canonical pinned ONNX export to build on; phase 2 after the matting provider."},
-    {"name": "BiRefNet", "source": "https://github.com/ZhengPeng7/BiRefNet", "license": "MIT", "verdict": "safe-reference", "why": "Stronger mattes than ISNet and supported by rembg (birefnet-general); heavier download. Add as a segment model once size/quality earns it."}
+    {
+      "name": "Depth Anything 3",
+      "source": "https://github.com/ByteDance-Seed/depth-anything-3",
+      "license": "Apache-2.0",
+      "verdict": "safe-reference",
+      "why": "Better geometry than V2 but needs a multi-GB torch install and has no canonical pinned ONNX export; recheck when one exists."
+    },
+    {
+      "name": "SAM 3",
+      "source": "https://github.com/facebookresearch/sam3",
+      "license": "custom SAM licence",
+      "verdict": "reject-install",
+      "why": "Gated checkpoints, non-Apache licence, ~3 GB across three ONNX graphs. Recheck if weights land under a permissive licence with a pinned ONNX export."
+    },
+    {
+      "name": "SAM 2",
+      "source": "https://github.com/facebookresearch/sam2",
+      "license": "Apache-2.0",
+      "verdict": "safe-reference",
+      "why": "Point/box prompts fit the grid workflow, but no canonical pinned ONNX export to build on; phase 2 after the matting provider."
+    },
+    {
+      "name": "BiRefNet",
+      "source": "https://github.com/ZhengPeng7/BiRefNet",
+      "license": "MIT",
+      "verdict": "safe-reference",
+      "why": "Stronger mattes than ISNet and supported by rembg (birefnet-general); heavier download. Add as a segment model once size/quality earns it."
+    }
   ]
 }

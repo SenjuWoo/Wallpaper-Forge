@@ -89,7 +89,7 @@ click and audio reactions are NOT exercised by capture: say so in your report.
 
 ## Route C: procedural shader / OLED true black
 ```
-wpforge new <name> --template oled-aurora --width 2560 --height 1440
+wpforge new <name> --template oled-aurora --width 2560 --height 1440   # or oled-starfield, neon-geometry, shader-starter
 # edit <project>/shaders/effects/<effect>.frag
 wpforge validate <project> ; wpforge capture <project> --preview ; wpforge sweep <project>
 ```

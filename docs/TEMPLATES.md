@@ -80,11 +80,25 @@ Write all motion as `sin(k * ph + c)` with integer `k`, where `ph = TAU * frac(g
 `#define PERIOD <seconds>`. The animation then loops exactly, `sin()` never sees huge numbers after days of uptime, and
 `wpforge sweep` can compress the cycle to gate every moment of it.
 
+Things that count up instead of oscillating follow the same rule. A depth layer that flies toward the viewer uses
+`t = cyc * PASSES + offset` with an integer `PASSES`: its depth is `frac(t)` and the random seed of its stars is
+`floor(t)` wrapped into `[0, PASSES)` (`n - PASSES * floor(n / PASSES)`; `mod()` behaves differently in HLSL for
+negative numbers). The seed then changes only while the layer is faded out, and the wrap of `cyc` from 1 to 0 changes
+nothing (`templates/oled-starfield` does this for its layers and its meteor windows).
+
 ### OLED
 
 Keep the background at exactly 0: cut glows with a threshold (`max(col - cutoff, 0.0)`) instead of letting them fade to
 1/255, dither only pixels that are already lit, keep every bright element moving and the average picture level low.
 `wpforge capture` and `wpforge sweep` measure all of this on real frames.
+
+Small lights need a core at least about one pixel wide. A star with a 0.5 px core falls between pixel centres, and
+what reaches the screen sits under the black cut-off, so a starfield that looks full in the maths renders nearly empty
+(seen in the first `oled-starfield` draft: true black 99.8%, motion 0.02, below the gate's 0.05).
+
+The bundled templates show the patterns: `oled-aurora` (ribbons of filaments over twinkling stars), `oled-starfield`
+(depth layers, warp stretch along the line to the vanishing point, meteor slots), `neon-geometry` (signed distance to
+regular polygons, a pulse travelling round each outline) and `shader-starter` (the minimum).
 
 ## Check it
 

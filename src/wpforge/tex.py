@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import struct
 import zlib
+from itertools import accumulate
 from pathlib import Path
 
 MAGIC_V, MAGIC_I = b"TEXV0005\0", b"TEXI0001\0"
@@ -71,42 +72,66 @@ def _read_png(b: bytes) -> tuple[int, int, bytes]:
     ch = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[ctype]
     raw = zlib.decompress(b"".join(idat))
     stride = w * ch
+    if len(raw) < h * (stride + 1):
+        raise ValueError(f"image data holds {len(raw)} bytes, {h * (stride + 1)} needed")
     out = bytearray(h * stride)
-    prev = bytearray(stride)
+    prev = bytes(stride)
+    # Each row filter runs as whole-row operations where the filter allows it (pure Python loops over every byte took
+    # 1.6 s for one 1080p picture). "Up" adds two rows bytewise without carries: the low 7 bits of every byte are summed
+    # apart from the top bit, which is then the XOR of both top bits and the carry. "Sub" is a running sum per channel.
+    # "Average" and "Paeth" depend on the byte just decoded, so they stay loops.
+    low7 = int.from_bytes(b"\x7f" * stride, "big")
+    top = int.from_bytes(b"\x80" * stride, "big")
     for y in range(h):
-        f = raw[y * (stride + 1)]
-        line = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        for x in range(stride):
-            a = line[x - ch] if x >= ch else 0
-            c = prev[x - ch] if x >= ch else 0
-            up = prev[x]
-            if f == 1:
-                line[x] = (line[x] + a) & 255
-            elif f == 2:
-                line[x] = (line[x] + up) & 255
-            elif f == 3:
-                line[x] = (line[x] + ((a + up) >> 1)) & 255
-            elif f == 4:
+        s = y * (stride + 1)
+        f = raw[s]
+        if f == 0:
+            line = raw[s + 1:s + 1 + stride]
+        elif f == 2:
+            a = int.from_bytes(raw[s + 1:s + 1 + stride], "big")
+            b = int.from_bytes(prev, "big")
+            line = (((a & low7) + (b & low7)) ^ ((a ^ b) & top)).to_bytes(stride, "big")
+        elif f == 1:
+            line = bytearray(raw[s + 1:s + 1 + stride])
+            for c in range(ch):
+                line[c::ch] = bytes(map((255).__and__, accumulate(line[c::ch])))
+        elif f == 3:
+            line = bytearray(raw[s + 1:s + 1 + stride])
+            for x in range(ch):
+                line[x] = (line[x] + (prev[x] >> 1)) & 255
+            for x in range(ch, stride):
+                line[x] = (line[x] + ((line[x - ch] + prev[x]) >> 1)) & 255
+        elif f == 4:
+            line = bytearray(raw[s + 1:s + 1 + stride])
+            for x in range(ch):                         # left and upper-left are 0 here: Paeth picks "up"
+                line[x] = (line[x] + prev[x]) & 255
+            for x in range(ch, stride):
+                a, up, c = line[x - ch], prev[x], prev[x - ch]
                 pa, pb, pc = abs(up - c), abs(a - c), abs(a + up - 2 * c)
                 line[x] = (line[x] + (a if pa <= pb and pa <= pc else up if pb <= pc else c)) & 255
+        else:
+            raise ValueError(f"row {y} has filter type {f}")
         out[y * stride:(y + 1) * stride] = line
         prev = line
     if ctype == 6:
         return w, h, bytes(out)
-    rgba = bytearray(w * h * 4)
-    for i in range(w * h):
-        if ctype == 2:
-            rgba[i * 4:i * 4 + 4] = bytes((out[i * 3], out[i * 3 + 1], out[i * 3 + 2], 255))
-        elif ctype == 0:
-            v = out[i]
-            rgba[i * 4:i * 4 + 4] = bytes((v, v, v, 255))
-        elif ctype == 4:
-            v = out[i * 2]
-            rgba[i * 4:i * 4 + 4] = bytes((v, v, v, out[i * 2 + 1]))
-        else:  # palette
-            k = out[i]
-            alpha = trns[k] if trns and k < len(trns) else 255
-            rgba[i * 4:i * 4 + 4] = bytes((plte[k * 3], plte[k * 3 + 1], plte[k * 3 + 2], alpha))
+    n = w * h
+    rgba = bytearray(n * 4)
+    if ctype == 2:
+        rgba[0::4], rgba[1::4], rgba[2::4], rgba[3::4] = out[0::3], out[1::3], out[2::3], b"\xff" * n
+    elif ctype == 0:
+        rgba[0::4] = rgba[1::4] = rgba[2::4] = out
+        rgba[3::4] = b"\xff" * n
+    elif ctype == 4:
+        rgba[0::4] = rgba[1::4] = rgba[2::4] = out[0::2]
+        rgba[3::4] = out[1::2]
+    else:  # palette: one 256-entry lookup table per channel
+        if not plte or max(out, default=0) * 3 + 3 > len(plte):
+            raise ValueError("palette PNG without a palette entry for every index")
+        pal = bytes(plte).ljust(768, b"\0")
+        alpha = bytes(trns or b"")[:256].ljust(256, b"\xff")
+        for k, table in enumerate((pal[0::3], pal[1::3], pal[2::3], alpha)):
+            rgba[k::4] = out.translate(table)
     return w, h, bytes(rgba)
 
 

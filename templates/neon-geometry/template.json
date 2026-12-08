@@ -1,0 +1,26 @@
+{
+  "id": "neon-geometry",
+  "title": "Neon Geometry",
+  "description": "Nested regular polygons drawn as thin neon tubes turn slowly against each other on true black; each outline breathes, shifts hue along its length and carries a travelling pulse of light, and the whole figure drifts so nothing lit stays put. Built for OLED: background pixels stay fully off, low average brightness. Shapes, sides, size, thickness, pulses, drift, speed and colours are adjustable.",
+  "tags": ["Abstract"],
+  "canvas": {"width": 2560, "height": 1440},
+  "clearcolor": "0 0 0",
+  "effect": {"name": "neon_geometry", "frag": "effect.frag", "title": "Neon Geometry"},
+  "layer_name": "geometry",
+  "computed": {"aspect": "aspect"},
+  "fixed": {},
+  "properties": [
+    {"key": "speed", "material": "speed", "label": "Speed", "type": "slider", "min": 0.1, "max": 4, "step": 0.05, "value": 1},
+    {"key": "intensity", "material": "intensity", "label": "Brightness", "type": "slider", "min": 0.1, "max": 2, "step": 0.05, "value": 1},
+    {"key": "shapes", "material": "shapes", "label": "Shapes", "type": "slider", "min": 1, "max": 7, "step": 1, "value": 5},
+    {"key": "sides", "material": "sides", "label": "Sides of the first shape", "type": "slider", "min": 3, "max": 8, "step": 1, "value": 3},
+    {"key": "sidestep", "material": "sidestep", "label": "Extra sides per shape", "type": "slider", "min": 0, "max": 2, "step": 1, "value": 1},
+    {"key": "size", "material": "size", "label": "Size", "type": "slider", "min": 0.4, "max": 1.6, "step": 0.05, "value": 1},
+    {"key": "thickness", "material": "thickness", "label": "Thickness", "type": "slider", "min": 0.4, "max": 3, "step": 0.05, "value": 1},
+    {"key": "pulse", "material": "pulse", "label": "Pulses", "type": "slider", "min": 0, "max": 1, "step": 0.05, "value": 0.7},
+    {"key": "drift", "material": "drift", "label": "Drift", "type": "slider", "min": 0, "max": 1, "step": 0.05, "value": 0.6},
+    {"key": "colora", "material": "colora", "label": "Colour A", "type": "color", "value": "1 0.1 0.65"},
+    {"key": "colorb", "material": "colorb", "label": "Colour B", "type": "color", "value": "0.1 0.85 1"},
+    {"key": "colorc", "material": "colorc", "label": "Colour C", "type": "color", "value": "0.6 0.3 1"}
+  ]
+}

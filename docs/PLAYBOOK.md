@@ -188,7 +188,9 @@ thing or its effect is too weak to see. Fix, capture, look again.
 Every effect on a full-canvas layer is at least one full-screen pass; `blur`, `godrays` and `depthparallax` are
 several. Keep expensive effects to three or fewer, texture memory under about 300 MB (a 3840x2160 picture is 32 MB;
 ten of them is too many), particles in the low thousands. `review` reports all three. People run wallpapers all day
-next to games: light is a feature.
+next to games: light is a feature. `capture` reports GPU load from `nvidia-smi` (an idle sample before the window
+opens, then the mean, peak and change while it renders). The numbers are machine-wide: a high idle sample means
+something else is using the GPU, and the change is the figure to compare between versions of a scene.
 
 ## 6. Interaction and small games
 

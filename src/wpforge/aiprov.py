@@ -180,12 +180,20 @@ def setup(root: Path | None = None) -> dict:
             raise CliError(f"creating the provider venv failed: {' '.join((r.stderr or '').split())[-300:]}", EXIT_ENV,
                            fix="python -m venv must work: re-run with the Python 3.10+ interpreter the forge itself uses")
         steps.append({"step": "venv", "ok": True, "path": str(venv)})
-    r = subprocess.run([str(venv), "-m", "pip", "install", "--disable-pip-version-check", *data["pip"]],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1200)
+    # every transitive package is held to the proven version through a constraints file (deleted after the run)
+    import tempfile
+    fd, cons = tempfile.mkstemp(prefix="wpforge-constraints-", suffix=".txt")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write("\n".join(data.get("constraints", [])) + "\n")
+    try:
+        r = subprocess.run([str(venv), "-m", "pip", "install", "--disable-pip-version-check", "-c", cons, *data["pip"]],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1200)
+    finally:
+        os.unlink(cons)
     if r.returncode != 0:
         raise CliError(f"pip install of the pinned providers failed: {' '.join((r.stderr or r.stdout or '').split())[-400:]}",
                        EXIT_ENV, fix="the pins in data/ai-providers.json need wheels for this Python; check the network, then retry ai setup")
-    steps.append({"step": "pip", "ok": True, "packages": data["pip"]})
+    steps.append({"step": "pip", "ok": True, "packages": data["pip"], "constraints": len(data.get("constraints", []))})
     for spec in data["models"]:
         p = _download(spec, root)
         steps.append({"step": "model", "id": spec["id"], "ok": True, "path": str(p)})

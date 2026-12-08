@@ -359,6 +359,82 @@ def close_window(title: str) -> bool:
     return bool(h) and bool(user32.PostMessageW(h, 0x0010, 0, 0))
 
 
+class GpuProbe:
+    """GPU load around a capture, from `nvidia-smi`: one sample before the pop-out opens, then one every 500 ms while
+    the capture helper runs (window open, settle, frames). The numbers are machine-wide - every program on the GPU
+    counts - so the report gives the idle sample and the change, never a per-wallpaper figure. Without the tool (no
+    NVIDIA card or driver) the report says so and the capture runs as before."""
+
+    QUERY = ["--query-gpu=index,name,utilization.gpu,memory.used", "--format=csv,noheader,nounits"]
+
+    def __init__(self):
+        import shutil
+        self.exe = os.environ.get("WPFORGE_NVIDIA_SMI") or shutil.which("nvidia-smi")
+        self.idle, self.samples, self.proc, self.thread, self.error = None, [], None, None, None
+
+    @staticmethod
+    def _parse(line: str):
+        parts = [p.strip() for p in line.split(",")]
+        if len(parts) < 4 or parts[0] != "0":            # the first GPU; a second one is named in the report
+            return None
+        try:
+            return parts[1], float(parts[2]), float(parts[3])
+        except ValueError:
+            return None
+
+    def start(self) -> None:
+        if not self.exe:
+            return
+        import subprocess
+        import threading
+        try:
+            r = subprocess.run([self.exe, *self.QUERY], capture_output=True, text=True, errors="replace", timeout=10)
+            lines = r.stdout.splitlines()
+            self.gpus = len(lines)
+            self.idle = next((s for s in map(self._parse, lines) if s), None)
+            self.proc = subprocess.Popen([self.exe, *self.QUERY, "-lms", "500"], stdout=subprocess.PIPE,
+                                         stderr=subprocess.DEVNULL, text=True, errors="replace")
+        except (OSError, subprocess.SubprocessError) as e:
+            self.error = str(e)
+            return
+
+        def read():
+            for line in self.proc.stdout:
+                s = self._parse(line)
+                if s:
+                    self.samples.append(s)
+        self.thread = threading.Thread(target=read, daemon=True)
+        self.thread.start()
+
+    def stop(self) -> None:
+        if self.proc is not None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=5)
+            except Exception:                            # noqa: BLE001 - a stuck probe must never fail the capture
+                self.proc.kill()
+            if self.thread is not None:
+                self.thread.join(timeout=2)
+
+    def report(self) -> dict:
+        if not self.exe:
+            return {"available": False, "why": "nvidia-smi not found (no NVIDIA driver): GPU load not measured"}
+        if self.error or self.idle is None:
+            return {"available": False, "why": f"nvidia-smi did not answer: {self.error or 'no reading for GPU 0'}"}
+        name, idle_util, idle_mem = self.idle
+        out = {"available": True, "gpu": name, "scope": "machine-wide (every program on the GPU counts)",
+               "idle": {"util_pct": idle_util, "mem_mb": idle_mem}, "samples": len(self.samples)}
+        if getattr(self, "gpus", 1) > 1:
+            out["note"] = f"{self.gpus} GPUs: GPU 0 measured"
+        if self.samples:
+            util = [s[1] for s in self.samples]
+            mem = [s[2] for s in self.samples]
+            mean = sum(util) / len(util)
+            out["during"] = {"util_mean_pct": round(mean, 1), "util_peak_pct": max(util), "mem_peak_mb": max(mem)}
+            out["delta"] = {"util_mean_pct": round(mean - idle_util, 1), "mem_peak_mb": round(max(mem) - idle_mem)}
+        return out
+
+
 def unique_title() -> str:
     """One pop-out per run: Wallpaper Engine reuses a window by title, so a shared title lets a second capture replace the
     first one's content mid-run (frames of the wrong wallpaper, scored as if they were right)."""
@@ -436,15 +512,19 @@ def _capture(inst, project: Path, entry: Path, out_dir: Path, frames: int, inter
                "-width", str(width), "-height", str(height), "-x", "80", "-y", "60"]
     env = {"WPF_TITLE": title, "WPF_OUT": out_dir, "WPF_FRAMES": frames, "WPF_INTERVAL": interval_ms, "WPF_CLOSE": "1" if close else "0",
            "WPF_SETTLE": wait_ms, "WPF_WINDOW_TIMEOUT": window_timeout_s, "WPF_EXE": inst.exe, "WPF_ARGS": "\n".join(control)}
+    gpu = GpuProbe()
+    gpu.start()
     try:
         r = run_powershell(PS_SCRIPT, env, timeout=budget)
     except subprocess.TimeoutExpired:
+        gpu.stop()
         # the helper is killed by the timeout; its pop-out is not, so close it by its (unique) title
         closed = close_window(title)
         return {"ok": False, "error": f"the capture helper did not finish within its {budget} s budget", "window": title,
-                "closed": closed, "we_started": started, "log": we.log_tail_since(inst, log_off)[-40:],
+                "closed": closed, "we_started": started, "log": we.log_tail_since(inst, log_off)[-40:], "gpu": gpu.report(),
                 "fix": "check that Wallpaper Engine responds (tray icon) and the machine is not overloaded, then capture again"
                        + ("" if closed else f"; close the window titled {title} by hand")}
+    gpu.stop()
     log_lines = we.log_tail_since(inst, log_off)
     if r.returncode != 0:
         fail = {"ok": False, "error": (r.stderr or "capture failed").strip(), "log": log_lines[-40:], "we_started": started, "window": title}
@@ -466,4 +546,4 @@ def _capture(inst, project: Path, entry: Path, out_dir: Path, frames: int, inter
              "taken": "the pop-out kept the keyboard (Windows refused to hand it back): click your window"}.get(res.get("focus"), res.get("focus"))
     return {"ok": not shader_errors, "shader_errors": shader_errors, "window": title, "size": [width, height], "frames": shots,
             "log": relevant, "we_started": started, "closed": bool(res["closed"]), "sheet": res.get("sheet"),
-            "motion_map": res.get("motion"), "focus": focus, "asked_twice": bool(res.get("retried"))}
+            "motion_map": res.get("motion"), "focus": focus, "asked_twice": bool(res.get("retried")), "gpu": gpu.report()}

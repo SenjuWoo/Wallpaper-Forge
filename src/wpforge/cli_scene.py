@@ -511,7 +511,7 @@ def register(add, emit, project_of) -> None:
     sp.add_argument("--alpha", type=float, help="opacity 0..1")
     sp.add_argument("--parallax", type=float, help="parallax depth (0 fixed; background 0.3, subject 0.6, foreground 1)")
     sp.add_argument("--visible", help="true or false")
-    sp.add_argument("--angle", type=float, help="rotation in degrees")
+    sp.add_argument("--angle", type=float, help="rotation in degrees, counter-clockwise (stored as radians)")
     sp.add_argument("--name", help="new layer name")
     sp.add_argument("--order", choices=["top", "bottom"], help="draw order: top = in front of everything")
     sp = add("add-light", guard("add-light", cmd_add_light), "Add a generated soft glow layer (lamp halo, sun patch, cursor light); needs no art",

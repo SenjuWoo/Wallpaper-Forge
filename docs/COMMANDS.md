@@ -473,7 +473,7 @@ Example: `wpforge set-layer lake_dusk picture --scale-by 1.04`
 | `--alpha` | no | opacity 0..1 |
 | `--parallax` | no | parallax depth (0 fixed; background 0.3, subject 0.6, foreground 1) |
 | `--visible` | no | true or false |
-| `--angle` | no | rotation in degrees |
+| `--angle` | no | rotation in degrees, counter-clockwise (stored as radians) |
 | `--name` | no | new layer name |
 | `--order` | no | draw order: top = in front of everything |
 

@@ -22,11 +22,16 @@ Python standard library only. The checkout is the install (`wpforge.cmd`).
 - **Procedural shader**: `new <name> --template <id>` -> edit `shaders/effects/<effect>.frag` -> `validate` ->
   `capture --preview` -> `sweep` -> `bump` -> `package`.
 - **Study / edit**: `study <pkg | folder | workshop id>`; for an own project `layers`, `review`, then the commands above.
+- **Optional AI providers**: `ai status` -> (once) `ai setup` -> `segment <project> <mask>` (salient-foreground matte as a
+  mask; look at the PNG, near-empty coverage means shapes instead) and `depth <project>` (`materials/depth.tex` for
+  `depthparallax`, near = bright). They run in an isolated venv outside the repo; without it both exit 3 naming the fix.
 
 ## Sources of truth
 - Version: `src/wpforge/__init__.py` (`__version__`). Mirrors (pyproject, CHANGELOG top entry, STATE.md) are test-enforced.
 - WE facts: `data/we-facts.json` (verified against WE 2.8.52). Gate thresholds: `data/oled-rules.json` (`thresholds` for
   the oled profile, `scene` for the scene profile).
+- AI providers: `data/ai-providers.json` (top-level pip pins, `constraints` for every transitive package, SHA-256 pinned
+  models, evaluated-but-not-integrated models with the reason).
 - Recipes (element -> effect, values, mask advice): `data/recipes.json`. Script library: `data/scripts/*.js` (first line
   is the forge's metadata). Routing: `data/routes.json`. Templates: `templates/<id>/template.json` + `effect.frag`.
 - Stock effect and particle catalogs are read from the installed engine (`assets.py`), never from a table.
@@ -38,9 +43,10 @@ writers - `texdecode.py` texture readers - `pkg.py` scene.pkg - `mask.py` shapes
 layers, effects, particles, scripts, text, sound, user properties, layout, lights, sprite cutting - `imaging.py` grid,
 overlay and cut pictures -
 `validate.py` structural checks - `capture.py` pop-out render, PrintWindow, C# pixel stats, contact sheet, motion map,
-log attribution - `oled.py` metrics and both gates - `review.py` level and to-do list - `study.py` scene summaries -
+log attribution, GPU probe (`nvidia-smi`, machine-wide), helper timeout - `oled.py` metrics and both gates - `review.py` level and to-do list - `study.py` scene summaries -
 `cli.py` core commands, `cli_scene.py` scene commands (JSON out, exit codes 0 ok / 1 fail / 2 usage / 3 environment) -
-`core.py` exit codes, `CliError`, lazy module loading, the one PowerShell runner - `verify.py` every check behind
+`core.py` exit codes, `CliError`, numeric argument types, lazy module loading, the one PowerShell runner - `aiprov.py`
+optional AI venv (setup, status, hash-checked downloads, `tools/ai_runner.py` as a subprocess) - `verify.py` every check behind
 `wpforge verify` and `doctor` - `docgen.py` the command reference. Modules load when a command needs them: keep new
 imports inside the function or behind `core.lazy`.
 
@@ -52,7 +58,9 @@ imports inside the function or behind `core.lazy`.
 - Writes go to the target project only; overwriting a project with layers needs `--force` and keeps a backup in `.wpforge/`.
 - Gates and `review` ask for evidence; they never forbid a method. Out-of-range values warn and are written.
 - `capture` sends its window behind the others and returns the keyboard; it holds the machine `screen` lock while it
-  renders when the lock tool is found (`WPFORGE_LOCK_TOOL`, else the AI bundle) and runs without it otherwise.
+  renders when the lock tool is found (`WPFORGE_LOCK_TOOL`, else the AI bundle from `UABS_ROOT`, the machine map or
+  `%LOCALAPPDATA%`) and runs without it otherwise (`doctor` shows `machine_lock`). A helper past its time budget is
+  reported with its window closed by title.
 - Only `<project>/.wpforge` is pruned (current + previous release, zip and backup; five captures), never
   `backup-textures`, never anything Git tracks.
 - stdout is one JSON object, stderr is empty on success. A new failure path raises `CliError(message, code, fix=...)`.

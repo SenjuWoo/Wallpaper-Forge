@@ -304,6 +304,8 @@ def _capture_report(a, inst, proj: Path, out: Path, command: str, gate_skip: tup
               "shader_errors": r.get("shader_errors", []), "log": r.get("log", []), "we_started": r.get("we_started"),
               "window_closed": r.get("closed"), "window_size": [a.width, a.height], "focus": r.get("focus"),
               "lock": r.get("lock"), "seconds": r.get("seconds")}
+    if r.get("gpu"):
+        report["gpu"] = r["gpu"]
     if r.get("engine_path"):
         report["engine_path"] = r["engine_path"]
     if r.get("fix"):
@@ -613,10 +615,12 @@ def cmd_segment(a) -> int:
         return emit({"command": "segment", "error": "a mask name only applies to a project; for a file give --out"}, EXIT_USAGE)
     out_png = Path(a.out) if a.out else (proj / ".wpforge" / f"{S.slug(a.name)}-matte.png" if proj else src.with_name(src.stem + "_matte.png"))
     rep = AI.run_task("segment", src, out_png, "--model", a.model, *(["--invert"] if a.invert else []))
-    w, h, rgba = X.read_png(out_png)
-    covered = sum(1 for i in range(0, len(rgba), 4) if rgba[i] > 128) / max(1, w * h)
-    out = {"command": "segment", **rep, "source": str(src), "out": str(out_png), "size": [w, h],
-           "coverage": round(covered, 4)}
+    if "coverage" in rep and "size" in rep:          # the runner measured the matte while it still held it in memory
+        (w, h), covered = rep["size"], rep["coverage"]
+    else:                                            # a runner from before 0.7.0: decode the PNG here
+        w, h, rgba = X.read_png(out_png)
+        covered = round(rgba[0::4].translate(bytes(129) + b"\x01" * 127).count(1) / max(1, w * h), 4)
+    out = {"command": "segment", **rep, "source": str(src), "out": str(out_png), "size": [w, h], "coverage": covered}
     if covered < 0.002:
         out["warning"] = ("segment found almost no salient foreground (under 0.2%): this model mattes one main subject. "
                           "For a landscape use `depth` + parallax instead; for a chosen region use mask --shapes")

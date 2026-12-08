@@ -30,7 +30,7 @@ their sources.
   `breathing`, `water-ripple`, `drift`, `foliage-sway`, `glow-pulse`, ...); `add-particles` adds dust, fog, embers,
   snow or light shafts.
 - **Optional AI providers.** `wpforge ai setup` (one-time) installs an isolated venv with pinned,
-  hash-checked models: `wpforge depth` generates a monocular depth map (Depth-Anything-V2-Small ONNX) as a
+  hash-checked models and every dependency held to an exact version: `wpforge depth` generates a monocular depth map (Depth-Anything-V2-Small ONNX) as a
   `depthparallax` texture - near = bright, matching WE's own shipped depth maps (measured correlation 0.979) -
   and `wpforge segment` mattes the main subject (rembg ISNet, general/anime) into a mask texture. The forge
   core stays standard-library only; without setup both commands say so and name the fix.
@@ -42,8 +42,9 @@ their sources.
 - **Study.** `study` unpacks a `scene.pkg` (or a Workshop wallpaper you are subscribed to), decodes its textures and
   reports how it was built: layers, effects with their values and masks, particles, scripts.
 - **Templates that scale to any resolution.** Procedural shader scenes, crisp at 1080p, 1440p or 4K, a few kilobytes on
-  disk. `oled-aurora` (flowing light filaments, aurora rays, sparks and stars on true black) and `shader-starter`
-  (one glowing wave, the blank page for your own shader).
+  disk. `oled-aurora` (flowing light filaments, aurora rays, sparks and stars on true black), `oled-starfield` (a slow
+  flight through a deep starfield with warp streaks and meteors), `neon-geometry` (nested neon polygons turning against
+  each other) and `shader-starter` (one glowing wave, the blank page for your own shader).
 - **A shader lint for Wallpaper Engine's dialect.** Wallpaper Engine compiles its GLSL to HLSL. `fract`, `texture2D`,
   unbounded loops or a variable named `line` (an HLSL keyword) make an effect silently draw nothing; `wpforge lint`
   names them first.
@@ -51,7 +52,8 @@ their sources.
   annotations, every user-property binding, slider ranges, and the OLED scene settings.
 - **Render proof.** `capture` opens the wallpaper in a Wallpaper Engine pop-out window, grabs lossless frames, reads
   the engine log for compile errors and writes `preview.jpg`.
-  It also writes a contact sheet of the frames and a motion map (what moved, tinted), and fails on SceneScript errors.
+  It also writes a contact sheet of the frames and a motion map (what moved, tinted), fails on SceneScript errors, and
+  samples GPU load before and during the render (`nvidia-smi`, machine-wide, idle and change reported).
 - **Two gates.** `oled`: share of pixels at exact black, average picture level, motion, and static bright areas (burn-in
   risk), across the **whole animation cycle** with `sweep`. `scene`: for lit pictures, it rendered and enough of it moves.
 - **Releases you can trust.** `bump` keeps a last-known-good snapshot; `package` zips runtime files only, byte-identical
