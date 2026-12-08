@@ -1,5 +1,7 @@
 {
   "comment": "Optional AI providers for `wpforge depth` and `wpforge segment`. The forge core stays standard-library only: these pins describe an isolated venv (created by `wpforge ai setup` outside the repo) and the model files it downloads. Every model is SHA-256 checked against this file before use.",
+  "python_min": "3.12",
+  "python_min_comment": "Oldest interpreter the pins install on: onnxruntime 1.32.0 and numpy 2.5.5 publish no wheels for 3.10 or 3.11 (pip dry-run resolve per version, Windows x64). The forge core still runs on 3.10+.",
   "pip": [
     "onnxruntime==1.32.0",
     "numpy==2.5.5",

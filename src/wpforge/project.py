@@ -72,18 +72,33 @@ def read_json(p: Path) -> dict:
     return json.loads(p.read_text(encoding="utf-8-sig"))
 
 
+def replace(src: Path, dst: Path, tries: int = 8) -> None:
+    """Atomic rename that survives Windows briefly holding a file: a virus scanner reading a file it just saw appear,
+    or Wallpaper Engine reading scene.json, makes the rename fail with a sharing error for a few milliseconds.
+    Retries with growing pauses (about 2.5 s in all), then raises the last error."""
+    import time
+    for i in range(tries):
+        try:
+            Path(src).replace(dst)
+            return
+        except PermissionError:
+            if i == tries - 1:
+                raise
+            time.sleep(0.02 * 2 ** i)
+
+
 def write_json(p: Path, data: dict) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(p.suffix + ".tmp")
     tmp.write_text(json.dumps(data, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
-    tmp.replace(p)
+    replace(tmp, p)
 
 
 def write_text(p: Path, text: str) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(p.suffix + ".tmp")
     tmp.write_text(text, encoding="utf-8", newline="\n")
-    tmp.replace(p)
+    replace(tmp, p)
 
 
 def base_scene(width: int, height: int, clear: str = "0 0 0") -> dict:

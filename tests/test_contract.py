@@ -268,6 +268,12 @@ class Regressions07(unittest.TestCase):
         self.assertEqual(r["angle"], 90.0)
         self.assertAlmostEqual(float(self.scene()["objects"][0]["angles"].split()[2]), 1.5708, places=4)
 
+    def test_study_reports_rotation_in_degrees(self):
+        from wpforge import study
+        self.assertEqual(run_cli("set-layer", str(self.proj), "picture", "--angle", "-30")[0], 0)
+        layer = study.summarize(self.proj)["layers"][0]
+        self.assertEqual(layer["angles_deg"], [0.0, 0.0, -30.0])
+
     def test_zero_or_negative_numbers_are_usage_errors(self):
         for argv in (("sweep", str(self.proj), "--frames", "0"), ("capture", str(self.proj), "--wait", "-1"),
                      ("sweep", str(self.proj), "--period", "0"), ("grid", str(self.proj), "--step", "0"),
@@ -338,6 +344,52 @@ class Regressions07(unittest.TestCase):
         self.assertTrue(r["closed"])
         self.assertIn("5 s budget", r["error"])
         closer.assert_called_once_with("wpf-t")
+
+    def test_atomic_replace_rides_out_a_briefly_held_file(self):
+        from unittest import mock
+        src, dst = self.d / "a.tmp", self.d / "a.json"
+        src.write_text("x", encoding="utf-8")
+        real, calls = Path.replace, []
+
+        def flaky(self_, target):
+            calls.append(1)
+            if len(calls) < 3:
+                raise PermissionError(32, "being used by another process")
+            return real(self_, target)
+        with mock.patch.object(Path, "replace", flaky), mock.patch("time.sleep"):
+            P.replace(src, dst)
+        self.assertEqual((dst.read_text(encoding="utf-8"), len(calls)), ("x", 3))
+        with mock.patch.object(Path, "replace", side_effect=PermissionError(32, "held")), mock.patch("time.sleep"):
+            with self.assertRaises(PermissionError):
+                P.replace(dst, src)
+
+    def test_ai_setup_names_the_interpreter_floor_before_any_download(self):
+        from unittest import mock
+        from wpforge import aiprov
+        from wpforge.core import CliError, EXIT_ENV
+        spec = {**aiprov.pins(), "python_min": "99.0"}
+        root = self.d / "ai"
+        with mock.patch.object(aiprov, "pins", return_value=spec):
+            with self.assertRaises(CliError) as cm:
+                aiprov.setup(root)
+        self.assertEqual(cm.exception.code, EXIT_ENV)
+        self.assertIn("99.0", str(cm.exception))
+        self.assertFalse(root.exists())                        # nothing created, nothing downloaded
+        self.assertEqual(aiprov.pins()["python_min"], "3.12")
+
+    def test_gpu_probe_stops_when_the_helper_raises(self):
+        from unittest import mock
+        from wpforge import capture as C
+        log = self.d / "log.txt"
+        log.write_text("", encoding="utf-8")
+        inst = we.WEInstall(str(self.d), "0", "we.exe", str(self.d), str(self.d), str(log))
+        stops = []
+        with mock.patch.object(C.we, "is_running", return_value=True), \
+                mock.patch.object(C, "run_powershell", side_effect=OSError("powershell vanished")), \
+                mock.patch.object(C.GpuProbe, "stop", lambda self_: stops.append(1)):
+            with self.assertRaises(OSError):
+                C._capture(inst, self.proj, self.proj / "project.json", self.d / "out", 1, 0, 0, 64, 64, "wpf-t", True, 5, 5)
+        self.assertEqual(stops, [1])
 
     def test_gpu_probe_reports_idle_and_delta_or_says_why_not(self):
         from unittest import mock

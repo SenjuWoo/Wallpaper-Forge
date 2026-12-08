@@ -442,7 +442,7 @@ def cmd_bump(a) -> int:
         dst = staging / f.relative_to(proj)
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(f, dst)
-    staging.replace(snap)
+    P.replace(staging, snap)                    # a scanner holding a fresh copy must not fail the release
     P.write_text(proj / "VERSION", a.new_version + "\n")
     cl = proj / "CHANGELOG.txt"
     prev = cl.read_text(encoding="utf-8") if cl.is_file() else ""
@@ -493,7 +493,7 @@ def cmd_package(a) -> int:
         return emit({"command": "package", "error": "the archive would not load: a file the wallpaper needs is left out",
                      "excluded": excluded, "validate": {**shipped, "errors": [e.replace(str(tmp), "<archive>") for e in shipped["errors"]]},
                      "fix": "drop the --exclude pattern (or the wpforge.json \"exclude\" entry) that matches the missing file"}, EXIT_FAIL)
-    part.replace(z)
+    P.replace(part, z)
     sha = hashlib.sha256(z.read_bytes()).hexdigest()
     pruned = P.prune(out, keep=2, pattern=f"{proj.name}-*.zip", key=P.zip_version_key, always=z) if not a.out else []
     return emit({"command": "package", "zip": str(z), "sha256": sha, "bytes": z.stat().st_size, "excluded": excluded,

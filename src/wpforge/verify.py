@@ -112,6 +112,8 @@ def payload_failures() -> list[dict]:
         if not spec.get("pip"):
             out.append(_fail("payload", "data/ai-providers.json", "no pip pins"))
         pinned = [str(x) for x in spec.get("pip", [])] + [str(x) for x in spec.get("constraints", [])]
+        if not re.fullmatch(r"3\.\d+", str(spec.get("python_min", ""))):
+            out.append(_fail("payload", "data/ai-providers.json", "python_min (oldest interpreter the pins install on) missing or not 3.N"))
         if not spec.get("constraints"):
             out.append(_fail("payload", "data/ai-providers.json", "no constraints: transitive packages would float"))
         for req in pinned:

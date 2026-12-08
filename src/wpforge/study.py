@@ -279,6 +279,11 @@ def summarize(root: Path, project_json: Path | None = None) -> dict:
                          ("alpha", "alpha")):
             if key in o:
                 layer[out] = _num(_unwrap(o[key])[0])
+        rot = _num(_unwrap(o.get("angles", ""))[0])
+        if isinstance(rot, list) and len(rot) == 3 and any(rot):
+            # scene.json stores radians; report degrees, the unit `set-layer --angle` takes
+            import math
+            layer["angles_deg"] = [round(math.degrees(a), 2) for a in rot]
         layer["visible"] = _unwrap(o.get("visible", True))[0]
         anims = o.get("animationlayers")
         if isinstance(anims, list) and anims:

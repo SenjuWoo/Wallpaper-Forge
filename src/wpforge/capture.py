@@ -412,12 +412,14 @@ class GpuProbe:
         self.thread.start()
 
     def stop(self) -> None:
-        if self.proc is not None:
-            self.proc.terminate()
+        """End the sampling process; safe to call more than once."""
+        proc, self.proc = self.proc, None
+        if proc is not None:
+            proc.terminate()
             try:
-                self.proc.wait(timeout=5)
+                proc.wait(timeout=5)
             except Exception:                            # noqa: BLE001 - a stuck probe must never fail the capture
-                self.proc.kill()
+                proc.kill()
             if self.thread is not None:
                 self.thread.join(timeout=2)
 
@@ -529,7 +531,8 @@ def _capture(inst, project: Path, entry: Path, out_dir: Path, frames: int, inter
                 "closed": closed, "we_started": started, "log": we.log_tail_since(inst, log_off)[-40:], "gpu": gpu.report(),
                 "fix": "check that Wallpaper Engine responds (tray icon) and the machine is not overloaded, then capture again"
                        + ("" if closed else f"; close the window titled {title} by hand")}
-    gpu.stop()
+    finally:
+        gpu.stop()                                     # whatever the helper did, the sampling process never outlives it
     log_lines = we.log_tail_since(inst, log_off)
     if r.returncode != 0:
         fail = {"ok": False, "error": (r.stderr or "capture failed").strip(), "log": log_lines[-40:], "we_started": started, "window": title}

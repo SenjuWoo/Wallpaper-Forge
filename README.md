@@ -72,7 +72,8 @@ No Python packages.
    ```
    It runs the test suite, installs the agent skill into existing `~/.claude/skills` and `~/.agents/skills` folders,
    puts `wpforge` on your PATH and prints the `doctor` verdict. `wpforge.cmd` in the folder also works without installing.
-   Add `-WithAi` for the optional depth/segmentation providers (or run `wpforge ai setup` any time later).
+   Add `-WithAi` for the optional depth/segmentation providers (or run `wpforge ai setup` any time later; they need
+   Python 3.12+, the forge itself runs on 3.10+).
 3. Open a new terminal: `wpforge doctor`.
 
 ## A two-minute tour

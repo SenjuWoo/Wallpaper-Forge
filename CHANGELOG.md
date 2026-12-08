@@ -1,8 +1,8 @@
 # Changelog
 
 ## [0.7.0] - 2026-12-08
-Owner audit: every 0.6.0 claim re-checked, fourteen defects fixed with regression tests, the slow paths made fast, a GPU
-load probe in `capture` and two new OLED templates.
+Owner audit: every 0.6.0 claim re-checked, fifteen defects fixed (twelve with a regression test), the slow paths made
+fast, a GPU load probe in `capture` and two new OLED templates.
 
 ### Added
 - **Templates `oled-starfield`** (a slow flight through eight depth layers of stars around a wandering vanishing point,
@@ -14,6 +14,8 @@ load probe in `capture` and two new OLED templates.
   every 500 ms while it renders; mean, peak and change, labelled machine-wide. Without NVIDIA tools the field says so.
 - `data/ai-providers.json` `constraints`: every transitive package of the proven AI venv held to an exact version and
   passed to pip as a constraints file. `verify` fails a pin that is not `name==version` or a package pinned twice.
+- `study` reports layer rotation in degrees (`angles_deg`); Workshop scenes turn many layers (46 of 49 in one) and
+  the summary never showed it.
 
 ### Fixed
 - The machine screen lock was silently off for every capture since the machine map changed its bundle line to
@@ -38,7 +40,11 @@ load probe in `capture` and two new OLED templates.
 - `tex video --size` with a bad value was reported as a forge defect.
 - `capture`: when the contact sheet or motion map could not be written, the helper printed invalid JSON
   (`"sheet":,` - PowerShell 5.1 writes nothing for a null) and good frames were thrown away. It now writes `null`,
-  keeps the frames and names the failed picture in `picture_error`.
+  keeps the frames and names the failed picture in `picture_error` (the null path proven in a PowerShell 5.1 script
+  built from the helper's lines; the shipped helper's success path is proven by every live capture).
+- `ai setup` on Python 3.10 or 3.11 ended in a raw pip error after downloading: the pinned onnxruntime and numpy have
+  no wheels there. Setup now stops first with the floor (`python_min` 3.12 in `data/ai-providers.json`) and the fix;
+  the forge itself still runs on 3.10+.
 - Numeric options accepted `inf` (`add-light --size inf` wrote `inf` into scene.json); `nan` and `inf` are usage errors.
 - `validate` no longer crashes on a malformed binding such as `{"user": ["a"]}`.
 
@@ -49,6 +55,9 @@ load probe in `capture` and two new OLED templates.
   "sub", lookup tables for palettes): 3.4 times faster on that matte with byte-identical output, which also speeds up
   `review` on every mask PNG.
 - `review` reads only the header of each `.tex` for texture memory (14.7 ms -> 0.8 ms on a 58 MB project).
+- Atomic renames (`scene.json` and every other file the forge writes, `bump` snapshots, `package` zips) retry for up
+  to about 2.5 s when Windows reports the file as in use (a virus scanner on a fresh copy, the engine reading the
+  scene) instead of failing the command.
 
 ## [0.6.0] - 2026-12-06
 Optional AI providers: generated depth and foreground mattes, behind the same JSON CLI. The core stays

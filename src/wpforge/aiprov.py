@@ -84,7 +84,7 @@ def status(root: Path | None = None) -> dict:
     venv_ok = venv.is_file()
     ready = {t: bool(venv_ok and ok) for t, ok in ready_tasks.items()}
     return {"root": str(root), "venv_python": str(venv), "venv_ready": venv_ok,
-            "models": models, "ready": ready, "pip": data["pip"],
+            "models": models, "ready": ready, "pip": data["pip"], "python_min": data.get("python_min"),
             "setup": "wpforge ai setup" if not all(ready.values()) else None}
 
 
@@ -170,6 +170,13 @@ def setup(root: Path | None = None) -> dict:
     and pip re-installing satisfied pins is a no-op. Returns the step log."""
     root = root or ai_root()
     data = pins()
+    need = tuple(int(x) for x in str(data.get("python_min", "3.10")).split("."))
+    if sys.version_info[:2] < need:
+        # the pinned onnxruntime / numpy publish no wheels for older interpreters: pip would fail after a long download
+        raise CliError(f"the AI providers need Python {data['python_min']} or newer; this forge runs on "
+                       f"{sys.version_info.major}.{sys.version_info.minor} (the forge itself is fine on it)", EXIT_ENV,
+                       fix=f"install Python {data['python_min']}+ and put it first on PATH (wpforge.cmd runs the first "
+                           "`python`), then run `wpforge ai setup` again; or skip the providers - nothing else needs them")
     steps: list[dict] = []
     root.mkdir(parents=True, exist_ok=True)
     venv = venv_python(root)
