@@ -41,7 +41,9 @@ def at_least(low: float, kind=int):
             v = kind(text)
         except ValueError:
             raise argparse.ArgumentTypeError(f"'{text}' is not {'a whole number' if kind is int else 'a number'}") from None
-        if not v >= low:                          # also refuses nan
+        if v != v or v in (float("inf"), float("-inf")):
+            raise argparse.ArgumentTypeError(f"{text} is not a finite number")
+        if not v >= low:
             raise argparse.ArgumentTypeError(f"{text} is too small (at least {low:g})")
         return v
     conv.__name__ = kind.__name__                 # argparse names the type in its messages
@@ -56,6 +58,8 @@ def above(low: float):
             v = float(text)
         except ValueError:
             raise argparse.ArgumentTypeError(f"'{text}' is not a number") from None
+        if v != v or v in (float("inf"), float("-inf")):
+            raise argparse.ArgumentTypeError(f"{text} is not a finite number")
         if not v > low:
             raise argparse.ArgumentTypeError(f"{text} must be above {low:g}")
         return v

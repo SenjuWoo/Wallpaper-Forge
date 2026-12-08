@@ -306,6 +306,8 @@ def _capture_report(a, inst, proj: Path, out: Path, command: str, gate_skip: tup
               "lock": r.get("lock"), "seconds": r.get("seconds")}
     if r.get("gpu"):
         report["gpu"] = r["gpu"]
+    if r.get("picture_error"):
+        report["picture_error"] = r["picture_error"]          # sheet or motion map failed; the frames are intact
     if r.get("engine_path"):
         report["engine_path"] = r["engine_path"]
     if r.get("fix"):
@@ -537,8 +539,9 @@ def cmd_tex(a) -> int:
         if a.size:
             try:
                 w, h = (int(v) for v in a.size.lower().split("x"))
-                assert w > 0 and h > 0
-            except (ValueError, AssertionError):
+                if w <= 0 or h <= 0:
+                    raise ValueError
+            except ValueError:
                 raise CliError(f"--size {a.size}: write WxH, e.g. 1920x1080", EXIT_USAGE) from None
         elif probe.get("width"):
             w, h = probe["width"], probe["height"]

@@ -51,7 +51,8 @@ def _pass_keys(proj: Path, assets: Path | None, effect_json: dict) -> list[dict 
 def user_key(v) -> str | None:
     """The user property a value is bound to: {"user": "key"} or {"user": {"name": "key", "condition": ...}}."""
     u = v.get("user") if isinstance(v, dict) else None
-    return u.get("name") if isinstance(u, dict) else u
+    k = u.get("name") if isinstance(u, dict) else u
+    return k if isinstance(k, str) else None              # a malformed binding (list, number) names no property
 
 
 def _bindings(node, path: str):

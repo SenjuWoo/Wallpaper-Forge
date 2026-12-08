@@ -271,7 +271,8 @@ class Regressions07(unittest.TestCase):
     def test_zero_or_negative_numbers_are_usage_errors(self):
         for argv in (("sweep", str(self.proj), "--frames", "0"), ("capture", str(self.proj), "--wait", "-1"),
                      ("sweep", str(self.proj), "--period", "0"), ("grid", str(self.proj), "--step", "0"),
-                     ("mask", str(self.proj), "m", "--size", "2"), ("capture", str(self.proj), "--frames", "x")):
+                     ("mask", str(self.proj), "m", "--size", "2"), ("capture", str(self.proj), "--frames", "x"),
+                     ("add-light", str(self.proj), "--size", "inf"), ("sweep", str(self.proj), "--period", "nan")):
             code, r = run_cli(*argv)
             self.assertEqual(code, 2, (argv, r))
             self.assertNotIn("report", r)                      # never "this is a forge defect"
@@ -305,6 +306,9 @@ class Regressions07(unittest.TestCase):
         code, r = run_cli("validate", str(self.proj))
         self.assertEqual(code, 0, r)                           # the engine falls back to the start value: a warning
         self.assertTrue(any("'gone'" in w for w in r["warnings"]) and any("'gone2'" in w for w in r["warnings"]), r)
+        sc["objects"][0]["alpha"] = {"user": ["not", "a", "key"], "value": 1.0}   # malformed: no crash, no binding
+        P.write_json(self.proj / "scene.json", sc)
+        self.assertEqual(run_cli("validate", str(self.proj))[0], 0)
 
     def test_review_reads_a_script_bound_scale(self):
         self.assertEqual(run_cli("add-script", str(self.proj), "picture", "scale", "pulse")[0], 0)

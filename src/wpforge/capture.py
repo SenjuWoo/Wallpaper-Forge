@@ -201,12 +201,17 @@ if ($env:WPF_CLOSE -eq '1' -or $err) {   # a failed run never leaves its window 
   for ($i = 0; $i -lt 20; $i++) { Start-Sleep -Milliseconds 200; if (-not [WPF]::IsWindow($h)) { $closed = $true; break } }
 }
 if ($err) { [Console]::Error.WriteLine($err); exit 3 }
-$sheet = $null; $motion = $null
-try {
-  $sheet = Join-Path $env:WPF_OUT 'sheet.jpg'; [WPF]::Sheet([string[]]$files, $sheet, 1920)
-  if ($frames -gt 1) { $motion = Join-Path $env:WPF_OUT 'motion.jpg'; [WPF]::MotionMap($files[0], 64, 36, $motion) }
-} catch { $sheet = $null; $motion = $null }
-[Console]::Out.Write('{"closed":' + $closed.ToString().ToLower() + ',"focus":"' + $focus + '","retried":' + $retried.ToString().ToLower() + ',"sheet":' + (ConvertTo-Json $sheet) + ',"motion":' + (ConvertTo-Json $motion) + ',"frames":[' + ($out -join ',') + ']}')
+# the frames are the evidence: a failed contact sheet or motion map costs only that picture, never the report
+$sheet = $null; $motion = $null; $extraErr = $null
+try { $sheet = Join-Path $env:WPF_OUT 'sheet.jpg'; [WPF]::Sheet([string[]]$files, $sheet, 1920) }
+catch { $sheet = $null; $extraErr = 'sheet: ' + $_.Exception.Message }
+if ($frames -gt 1) {
+  try { $motion = Join-Path $env:WPF_OUT 'motion.jpg'; [WPF]::MotionMap($files[0], 64, 36, $motion) }
+  catch { $motion = $null; $extraErr = (@($extraErr, ('motion map: ' + $_.Exception.Message)) | Where-Object { $_ }) -join '; ' }
+}
+# ConvertTo-Json writes nothing at all for $null in Windows PowerShell 5.1: spell null out
+function JsonOrNull($v) { if ($null -eq $v) { 'null' } else { ConvertTo-Json ([string]$v) } }
+[Console]::Out.Write('{"closed":' + $closed.ToString().ToLower() + ',"focus":"' + $focus + '","retried":' + $retried.ToString().ToLower() + ',"sheet":' + (JsonOrNull $sheet) + ',"motion":' + (JsonOrNull $motion) + ',"extra_error":' + (JsonOrNull $extraErr) + ',"frames":[' + ($out -join ',') + ']}')
 """
 
 
@@ -546,4 +551,5 @@ def _capture(inst, project: Path, entry: Path, out_dir: Path, frames: int, inter
              "taken": "the pop-out kept the keyboard (Windows refused to hand it back): click your window"}.get(res.get("focus"), res.get("focus"))
     return {"ok": not shader_errors, "shader_errors": shader_errors, "window": title, "size": [width, height], "frames": shots,
             "log": relevant, "we_started": started, "closed": bool(res["closed"]), "sheet": res.get("sheet"),
-            "motion_map": res.get("motion"), "focus": focus, "asked_twice": bool(res.get("retried")), "gpu": gpu.report()}
+            "motion_map": res.get("motion"), "focus": focus, "asked_twice": bool(res.get("retried")), "gpu": gpu.report(),
+            **({"picture_error": res["extra_error"]} if res.get("extra_error") else {})}

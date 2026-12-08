@@ -1,7 +1,7 @@
 # Changelog
 
 ## [0.7.0] - 2026-12-08
-Owner audit: every 0.6.0 claim re-checked, eleven defects fixed with regression tests, the slow paths made fast, a GPU
+Owner audit: every 0.6.0 claim re-checked, fourteen defects fixed with regression tests, the slow paths made fast, a GPU
 load probe in `capture` and two new OLED templates.
 
 ### Added
@@ -36,6 +36,11 @@ load probe in `capture` and two new OLED templates.
   instance id could be missing from the known set.
 - `Install.ps1` printed an empty verdict when the launcher exited 2.
 - `tex video --size` with a bad value was reported as a forge defect.
+- `capture`: when the contact sheet or motion map could not be written, the helper printed invalid JSON
+  (`"sheet":,` - PowerShell 5.1 writes nothing for a null) and good frames were thrown away. It now writes `null`,
+  keeps the frames and names the failed picture in `picture_error`.
+- Numeric options accepted `inf` (`add-light --size inf` wrote `inf` into scene.json); `nan` and `inf` are usage errors.
+- `validate` no longer crashes on a malformed binding such as `{"user": ["a"]}`.
 
 ### Changed
 - `segment`: the runner measures matte coverage while it holds the matte in memory; the command no longer decodes the
