@@ -340,8 +340,6 @@ def register(add, emit, project_of) -> None:
         return emit(out)
 
     def cmd_grid(a) -> int:
-        if not imaging.available():
-            return emit({"command": "grid", "error": "grid needs Windows PowerShell (System.Drawing)"}, EXIT_ENV)
         import tempfile
         src = Path(a.image)
         home = Path(tempfile.gettempdir())
@@ -352,6 +350,9 @@ def register(add, emit, project_of) -> None:
             if layer is None:
                 return emit({"command": "grid", "error": f"{proj.name} has no image layer to draw the grid on",
                              "fix": "pass an image file, or add a picture first: wpforge add-image <project> <picture>"}, EXIT_USAGE)
+        if not imaging.available():                  # after the usage checks: a wrong argument is reported on any OS
+            return emit({"command": "grid", "error": "grid needs Windows PowerShell (System.Drawing)"}, EXIT_ENV)
+        if not src.is_file():
             src = layer_source(proj, layer, proj / ".wpforge" / "masks" / "_layers")
             if not src:
                 return emit({"command": "grid", "error": "that layer's picture cannot be read back; pass the image file"}, EXIT_FAIL)
