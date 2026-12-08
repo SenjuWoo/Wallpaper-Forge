@@ -10,7 +10,7 @@
 - **Logs**: JSON on stdout; capture/sweep reports in `<project>/.wpforge/captures/<ts>/capture.json`; engine log `<Wallpaper Engine>/log.txt`.
 
 ## NEXT ACTION
-- 0.7.0 release (PLAN.md R2): verifier pass, full `wpforge verify` on the candidate, push, CI + CodeQL on the exact SHA,
+- 0.7.0 release (PLAN.md R2): full `wpforge verify` on the tagged commit, push, CI + CodeQL on the exact SHA,
   alerts, tag `v0.7.0`, release run, asset hash check, `Install.ps1`, `doctor` from a fresh shell. Then mark the PLAN
   rows complete with `cmd:<command> @ <sha> exit=<n>`.
 
@@ -39,10 +39,15 @@
   render blank / frozen frames (seen during a parallel 27-minute decoder run and a verifier's test runs); the `gpu`
   field shows GPU load. Never run two heavy jobs beside `verify`; re-run when the machine is quiet.
 - Star cores under about 1 px fall under the black cut-off: the starfield draft rendered nearly empty (motion 0.02).
+- PowerShell passes `$null` to a `string` P/Invoke parameter as "": `FindWindow($null, title)` never matches; use
+  `[NullString]::Value`.
+- `python -I -m unittest tests.x` from the repo root errors before running (isolated path); use `python -I
+  tests/run_tests.py` or `python -m unittest tests.x`.
 
 ## Evidence (0.7.0, 2026-12-08, Wallpaper Engine 2.8.52, Python 3.14.10, Windows 11)
 - Baseline @ 9922b47: offline suite 81 OK; full verify exit 0 (38.9 s); `doctor` `machine_lock: false` (B1).
-- Regression tests: 10 new (`Regressions07`); 8 of them fail against the 0.6.0 source and pass now; suite 91 OK.
+- Regression tests: 18 new (`Regressions07`); the first 8 measured failing on 0.6.0; `tests/script_harness.js` runs
+  library scripts in node with hostile options (old scripts: NaN, click-target 116.6 px/s; now finite, 100 px/s); suite 99 OK.
 - Validate change against 10 real projects (myprojects + unpacked Workshop scenes): no result flips; one Workshop scene
   gets the new dead-binding warning (`visible` bound to an undefined `snow` property).
 - AI setup from zero (empty `WPFORGE_AI_ROOT`, pip cache off): exit 0 in 113 s, 26 constraints passed, probe ok;
@@ -57,6 +62,11 @@
 - GPU probe live: RTX 4080 SUPER, idle and delta reported (neon sweep: idle 4%, mean +6.3%, +1220 MB peak).
 - Gate on the candidate ff6b0df: full `wpforge verify` exit 0, `failures: []`, twice (four live renders, 70 s / 74 s);
   offline suite 91 OK; `doctor` ok with `machine_lock: true`. Independent verifier: PASS (three low notes, fixed).
+- Data/scripts audit (16 scripts, recipes, routes, facts, CI, SECURITY, CONTRIBUTING): 14 findings, all fixed; CI
+  Windows step `call` fix reproduced locally (REACHED_END). Recipe/script capture (hair/cloth sway, dim drifting clock,
+  audio on scale) @ 1e939b9: scripts ran, picture full size in silence.
+- Minimise during capture @ 1e939b9: pop-out minimised at 5.5 s, restored (`restored_from_minimised: 1`), 6/6 frames.
+- Full `wpforge verify` @ 14c46c3: exit 0, failures [] (69.9 s); the run before lost 3 renders to a minimised pop-out.
 - `read_png` byte-identical to 0.6.0 on 1054 real PNGs (projects, captures, Workshop) and 120 synthetic ones (every
   colour type and filter); total decode 1403 s -> 135 s.
 - not exercised: cursor, click and audio reactions, hours on the desktop, multi-monitor; GPU probe without an NVIDIA
