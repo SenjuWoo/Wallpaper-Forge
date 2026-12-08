@@ -35,8 +35,9 @@
 - Git-bash heredocs on this machine turn `\\n` / `\\0` inside Python source into real newlines / NUL bytes: write files
   with escapes through the editor tool or a script file, never a heredoc.
 - A test chain `run_tests.py | tail -1 && git commit` commits on failure (the pipe's status is tail's).
-- Captures while another program saturates the GPU can stall the helper past its budget (seen once: idle sample 99%);
-  the `gpu` field in the report shows it. Re-run when the idle sample is low.
+- Captures while another program saturates the GPU or CPU can stall the helper past its budget (idle sample 99%), or
+  render blank / frozen frames (seen during a parallel 27-minute decoder run and a verifier's test runs); the `gpu`
+  field shows GPU load. Never run two heavy jobs beside `verify`; re-run when the machine is quiet.
 - Star cores under about 1 px fall under the black cut-off: the starfield draft rendered nearly empty (motion 0.02).
 
 ## Evidence (0.7.0, 2026-12-08, Wallpaper Engine 2.8.52, Python 3.14.10, Windows 11)
@@ -54,6 +55,10 @@
 - Templates live (`capture`, real time): oled-starfield true black 0.952, APL 0.0022, motion 0.924, gate pass;
   neon-geometry true black 0.865, APL 0.008, motion 0.896, gate pass; both sweeps gate pass. Sheets looked at.
 - GPU probe live: RTX 4080 SUPER, idle and delta reported (neon sweep: idle 4%, mean +6.3%, +1220 MB peak).
+- Gate on the candidate ff6b0df: full `wpforge verify` exit 0, `failures: []`, twice (four live renders, 70 s / 74 s);
+  offline suite 91 OK; `doctor` ok with `machine_lock: true`. Independent verifier: PASS (three low notes, fixed).
+- `read_png` byte-identical to 0.6.0 on 1054 real PNGs (projects, captures, Workshop) and 120 synthetic ones (every
+  colour type and filter); total decode 1403 s -> 135 s.
 - not exercised: cursor, click and audio reactions, hours on the desktop, multi-monitor; GPU probe without an NVIDIA
   driver (covered by a unit test only); the constraints on a platform other than Windows / Python 3.14.
 
