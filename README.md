@@ -127,7 +127,7 @@ Thresholds and their reasons live in [`data/oled-rules.json`](data/oled-rules.js
 | Command | What it does |
 |---|---|
 | `doctor` | Forge health, Wallpaper Engine discovery, capture tooling - separate verdicts |
-| `verify [project] [--quick]` | Every check in one run, ending with a `failures` list; `--quick` is offline and takes half a second |
+| `verify [project] [--quick]` | Every check in one run, ending with a `failures` list; `--quick` is offline and takes about a second |
 | `capabilities [command] [--brief]` | Every command and option with a working example, generated from the parser |
 | `plan "<request>"` | Route a request: steps, facts, what to avoid |
 | `facts [query]` | Verified Wallpaper Engine facts with their source |

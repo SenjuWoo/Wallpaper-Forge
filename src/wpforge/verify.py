@@ -59,7 +59,10 @@ def payload_failures() -> list[dict]:
         for f in data["we-facts.json"].get("facts", []):
             if not (f.get("id") and f.get("fact") and f.get("source")):
                 out.append(_fail("payload", "data/we-facts.json", f"fact {f.get('id')!r} needs id, fact and source"))
+        route_ids = {r.get("id") for r in data["routes.json"].get("routes", [])}
         for r in data["routes.json"].get("routes", []):
+            if "rubric_from" in r and r["rubric_from"] not in route_ids - {r.get("id")}:
+                out.append(_fail("payload", "data/routes.json", f"route {r.get('id')} rubric_from names unknown route {r['rubric_from']}"))
             for fid in r.get("facts", []):
                 if fid not in facts:
                     out.append(_fail("payload", "data/routes.json", f"route {r.get('id')} names unknown fact {fid}"))

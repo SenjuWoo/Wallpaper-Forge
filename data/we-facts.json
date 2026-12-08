@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "verified_against": "Wallpaper Engine 2.8.52 (version.json), Windows 11, 2026-12-03",
+ "verified_against": "Wallpaper Engine 2.8.52 (version.json), Windows 11, 2026-12-03 to 2026-12-08",
  "facts": [
   {
    "id": "install.discovery",
@@ -184,8 +184,8 @@
   },
   {
    "id": "scenescript.options",
-   "fact": "`export var scriptProperties = createScriptProperties().addSlider({name, label, value, min, max, integer}).addCheckbox({name, label, value}).addText({name, label, value}).finish();` declares options; scene.json overrides them in scriptproperties, and an option can be tied to a user property with {\"user\": \"<key>\", \"value\": <v>}. Not in the official reference pages; used by the engine's own stock scripts.",
-   "source": "Workshop scenes + live capture, WE 2.8.52"
+   "fact": "`export var scriptProperties = createScriptProperties().addSlider({name, label, value, min, max, integer}).addCheckbox({name, label, value}).addText({name, label, value}).addCombo({name, label, options: [{label, value}, ...]}).addColor({name, label, value}).finish();` (a combo starts at its first option's value) declares options; scene.json overrides them in scriptproperties, and an option can be tied to a user property with {\"user\": \"<key>\", \"value\": <v>}. Not in the official reference pages; used by the engine's own stock scripts.",
+   "source": "Workshop scenes + live capture, WE 2.8.52; addCombo/addColor read from the installed assets/scripts/jsclasses/baseclasses.js 2026-12-08"
   },
   {
    "id": "scenescript.cursor",

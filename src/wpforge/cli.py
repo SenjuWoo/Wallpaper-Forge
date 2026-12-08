@@ -140,6 +140,16 @@ def cmd_verify(a) -> int:
     return emit({"command": "verify", **r}, EXIT_OK if not r["failures"] else EXIT_FAIL)
 
 
+def route_rubric(route: dict, routes: list) -> list | None:
+    """A route's rubric; `rubric_from` prepends another route's lines whose label ("label: ...") it does not override."""
+    own = route.get("rubric")
+    src = next((r for r in routes if r["id"] == route.get("rubric_from")), None)
+    if not src:
+        return own
+    labels = {line.split(":", 1)[0] for line in own or []}
+    return [line for line in src.get("rubric") or [] if line.split(":", 1)[0] not in labels] + list(own or [])
+
+
 def cmd_plan(a) -> int:
     words = set(re.findall(r"[a-z0-9]+", a.task.lower()))
     routes = _data("routes.json")["routes"]
@@ -148,7 +158,7 @@ def cmd_plan(a) -> int:
     facts = {f["id"]: f for f in _data("we-facts.json")["facts"]}
     return emit({"command": "plan", "task": a.task, "route": best["id"], "summary": best["summary"], "steps": best["steps"],
                  "facts": [facts[i] for i in best["facts"] if i in facts], "avoid": best["avoid"],
-                 "confirm_once": best.get("directions"), "motion_rubric": best.get("rubric"),
+                 "confirm_once": best.get("directions"), "motion_rubric": route_rubric(best, routes),
                  "oled_rules": _data("oled-rules.json")["design_rules"] if "oled" in words else None,
                  "alternatives": [r["id"] for s, r in scored[1:] if s > 0],
                  "playbook": str(FORGE_ROOT / "docs" / "PLAYBOOK.md"),

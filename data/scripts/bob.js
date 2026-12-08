@@ -20,6 +20,7 @@ export function init(value) {
 export function update(value) {
 	t += engine.frametime;                       // own clock: engine.runtime rolls over
 	const a = scriptProperties.angle * WEMath.deg2rad   // a constant, not a function;
-	const s = Math.sin((t / scriptProperties.seconds + scriptProperties.phase) * Math.PI * 2) * scriptProperties.distance;
+	const sec = Math.max(0.05, Number(scriptProperties.seconds) || 0);   // 0 or junk would divide into NaN
+	const s = Math.sin((t / sec + scriptProperties.phase) * Math.PI * 2) * scriptProperties.distance;
 	return new Vec3(home.x + Math.cos(a) * s, home.y + Math.sin(a) * s, home.z);
 }

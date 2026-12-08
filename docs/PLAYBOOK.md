@@ -173,7 +173,7 @@ thing or its effect is too weak to see. Fix, capture, look again.
 |---|---|---|
 | The whole picture wobbles | effect without a mask | `mask`, then `remove --effect <id>` and add it again with `--mask` |
 | A face or an edge tears | mask crosses a hard edge | pull the mask inside, raise `feather` |
-| Motion looks like jelly | strength too high or scale too small | halve `strength`; raise `scale` (broader waves) |
+| Motion looks like jelly | strength too high or scale too small | halve `strength`; raise `scale` (finer waves: waterwaves runs `sin(position*scale)`) |
 | Hair moves at the scalp | no anchor | add a `gradient` with `"op": "mul"` from roots to tips |
 | Nothing visibly moves | strength too low for the region size, or the mask is nearly empty | check the mask overlay and `covered`; raise strength a third at a time |
 | `shake` or `waterflow` moves nothing at any strength | they push pixels along a flow map; an opacity mask alone gives them no direction | `add-effect ... --mask masks/<name> --flow <degrees>` builds the flow map from the mask (recipes `breathing`, `drift` do it) |

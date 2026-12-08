@@ -7,7 +7,7 @@ export var scriptProperties = createScriptProperties()
 	.addSlider({ name: 'wander', label: 'Drift speed', value: 0, min: 0, max: 500, integer: false })
 	.finish();
 
-let dir = new Vec2(1, 0.6);
+let dir = new Vec2(0.857493, 0.514496);   // unit length, so `wander` is pixels per second
 
 function randomSpot(z) {
 	const size = engine.canvasSize;

@@ -58,6 +58,7 @@ jobs:
       - name: Windows launcher
         if: runner.os == 'Windows'
         shell: cmd
+        # `call`: a batch file started from a batch file without it never returns, so later lines never ran.
         run: |
-          wpforge.cmd capabilities > NUL
-          wpforge.cmd verify --quick
+          call wpforge.cmd capabilities > NUL || exit /b 1
+          call wpforge.cmd verify --quick || exit /b 1

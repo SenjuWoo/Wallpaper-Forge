@@ -14,7 +14,8 @@ let goal = 0.5;
 
 export function update(value) {
 	t += engine.frametime;
-	const wave = 0.5 + 0.5 * Math.sin(t / scriptProperties.seconds * Math.PI * 2);
+	const sec = Math.max(0.05, Number(scriptProperties.seconds) || 0);   // 0 or junk would divide into NaN
+	const wave = 0.5 + 0.5 * Math.sin(t / sec * Math.PI * 2);
 	if (Math.random() < engine.frametime * 12) {
 		goal = Math.random();
 	}

@@ -408,6 +408,57 @@ class Regressions07(unittest.TestCase):
         self.assertEqual(r["delta"], {"util_mean_pct": 25.0, "mem_peak_mb": 300})
         self.assertIn("machine-wide", r["scope"])
 
+    def test_add_script_warns_on_out_of_range_options_and_rejects_unknown_ones(self):
+        code, r = run_cli("add-script", str(self.proj), "picture", "origin", "bob", "--set", "seconds=0", "--set", "distance=nan")
+        self.assertEqual(code, 0, r)
+        self.assertTrue(any("seconds=0" in w and "0.2..120" in w for w in r["warnings"]), r["warnings"])
+        self.assertTrue(any("distance='nan'" in w for w in r["warnings"]), r["warnings"])
+        code, r = run_cli("add-script", str(self.proj), "picture", "origin", "drag", "--set", "foo=1")   # drag has no options
+        self.assertEqual(code, 1, r)                                  # same exit as any other unknown option
+        self.assertIn("no option 'foo'", r["error"])
+
+    def test_audio_on_scale_gets_scale_defaults_unless_given(self):
+        code, r = run_cli("add-script", str(self.proj), "picture", "scale", "audio")
+        self.assertEqual(code, 0, r)
+        self.assertEqual(r["defaults_applied"], {"low": 1, "high": 1.2})
+        self.assertEqual(self.scene()["objects"][0]["scale"]["scriptproperties"], {"low": 1, "high": 1.2})
+        code, r = run_cli("add-script", str(self.proj), "picture", "scale", "audio", "--set", "low=0.9")
+        self.assertEqual((r["defaults_applied"], r["options"]), ({"high": 1.2}, {"high": 1.2, "low": 0.9}))
+        code, r = run_cli("add-script", str(self.proj), "picture", "alpha", "audio")
+        self.assertEqual(r["defaults_applied"], {})
+
+    @unittest.skipUnless(__import__("shutil").which("node"), "node not on PATH")
+    def test_library_scripts_stay_finite_with_hostile_options(self):
+        def run(script, opts, start, frames=120, later=None):
+            argv = ["node", str(ROOT / "tests" / "script_harness.js"), str(ROOT / "data" / "scripts" / f"{script}.js"),
+                    json.dumps(opts), start, str(frames)] + ([json.dumps(later)] if later else [])
+            p = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            return json.loads(p.stdout)["values"]
+
+        def finite(vals):
+            flat = [x for v in vals for x in (v if isinstance(v, list) else [v])]
+            return all(isinstance(x, (int, float)) and x == x and abs(x) != float("inf") for x in flat)
+
+        for script, start in (("bob", "vec3"), ("sway", "vec3"), ("pulse", "number")):
+            self.assertTrue(finite(run(script, {"seconds": 0}, start)), script)
+        # a fractional band used to make `level` NaN for good: it feeds back into itself
+        self.assertTrue(finite(run("audio", {"band": 1.5}, "number", later={"band": 1})))
+        self.assertTrue(finite(run("audio", {"band": "x", "smooth": -3}, "vec3")))
+        # `wander` is pixels per second from the first frame, not 1.166x until the first click
+        vals = run("click-target", {"wander": 100, "margin": 0}, "vec3", frames=60)
+        moved = ((vals[-1][0] - 50000) ** 2 + (vals[-1][1] - 50000) ** 2) ** 0.5
+        self.assertAlmostEqual(moved, 100.0, delta=0.5)
+
+    def test_plan_merges_the_shared_motion_rubric_into_interactive_scenes(self):
+        code, r = run_cli("plan", "interactive wallpaper with cursor click reactions")
+        self.assertEqual((code, r["route"]), (0, "interactive-scene"))
+        labels = [line.split(":", 1)[0] for line in r["motion_rubric"]]
+        self.assertEqual(len(labels), len(set(labels)))
+        for want in ("amplitude", "attachment", "settle", "response", "idle", "proof"):
+            self.assertIn(want, labels)
+        self.assertIn("cursor, click and audio", r["motion_rubric"][-1])     # its own proof line wins over the shared one
+
     def test_bundle_path_is_read_from_either_machine_map_form(self):
         from wpforge import capture as C
         for line in (r"- This bundle: Z:\B\U", r"- This bundle (<bundle> below): Z:\B\U"):

@@ -17,6 +17,7 @@ export function init(value) {
 
 export function update(value) {
 	t += engine.frametime;
-	const d = Math.sin((t / scriptProperties.seconds + scriptProperties.phase) * Math.PI * 2) * scriptProperties.degrees;
+	const sec = Math.max(0.05, Number(scriptProperties.seconds) || 0);   // 0 or junk would divide into NaN
+	const d = Math.sin((t / sec + scriptProperties.phase) * Math.PI * 2) * scriptProperties.degrees;
 	return new Vec3(home.x, home.y, home.z + d);
 }

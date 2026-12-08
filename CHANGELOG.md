@@ -1,8 +1,8 @@
 # Changelog
 
 ## [0.7.0] - 2026-12-08
-Owner audit: every 0.6.0 claim re-checked, fifteen defects fixed (twelve with a regression test), the slow paths made
-fast, a GPU load probe in `capture` and two new OLED templates.
+Owner audit: every 0.6.0 claim re-checked, twenty-four defects fixed (seventeen with a regression test), the slow paths
+made fast, a GPU load probe in `capture` and two new OLED templates.
 
 ### Added
 - **Templates `oled-starfield`** (a slow flight through eight depth layers of stars around a wandering vanishing point,
@@ -47,8 +47,29 @@ fast, a GPU load probe in `capture` and two new OLED templates.
   the forge itself still runs on 3.10+.
 - Numeric options accepted `inf` (`add-light --size inf` wrote `inf` into scene.json); `nan` and `inf` are usage errors.
 - `validate` no longer crashes on a malformed binding such as `{"user": ["a"]}`.
+- CI: the Windows launcher step ran `wpforge.cmd` without `call`, so cmd never came back from the first line and
+  `verify --quick` through the launcher never ran. Both lines use `call` and fail the step on a non-zero exit.
+- Library scripts went NaN for good on hostile options: `bob`, `sway` and `pulse` with `seconds=0`, and `audio` with a
+  fractional `band` (its smoothed level fed the NaN back into itself after the option was fixed). All four clamp their
+  inputs; `audio` also survives a missing audio buffer. A test runs each script outside the engine with such options.
+- `add-script --set` wrote options outside a script's slider range, or not numbers, without a word; it now warns (and
+  still writes them). An option given to a script that declares no options (`drag`) was silently dropped; it is an
+  error now, like any other unknown option.
+- `add-script ... scale audio` shrank the layer to 30% in silence (the defaults are for alpha). Scripts can carry
+  per-property defaults; `audio` on `scale` gets `low=1 high=1.2` unless given (`defaults_applied` in the result).
+- `click-target` drifted 17% faster than its `wander` (pixels per second) until the first click.
+- Recipes `hair-sway` and `cloth-sway` had the waterwaves `scale` backwards (the stock shader runs
+  `sin(time*speed + position*scale)`: larger is finer). Hair now gets the finer waves (130), cloth the broader (80);
+  the playbook's jelly fix says the same.
+- Recipe `hud-clock` added a bright static clock while the OLED rules forbid one: it is dim now and drifts slowly.
+- Data and docs that were wrong: recipe strength "about half the effect's default" (true only for waterwaves),
+  `fog-low` quoting all-preset statistics as its own, `depth-parallax` not naming `wpforge depth`, the SceneScript
+  options fact missing `addCombo` and `addColor`, `SECURITY.md` claiming no network and project-only writes (it now
+  lists `ai setup`, every program started and every place written), `CONTRIBUTING.md` naming one test file of four.
 
 ### Changed
+- `plan` for interactive scenes: the route's rubric takes the shared picture-motion lines from `image-scene`
+  (`rubric_from`) instead of a copy that could drift; `verify` fails a `rubric_from` naming no route.
 - `segment`: the runner measures matte coverage while it holds the matte in memory; the command no longer decodes the
   1080p PNG again in pure Python (1.77 s on a real 1920x1080 matte, now none).
 - `tex.read_png` decodes row filters as whole-row operations (bytewise add without carries for "up", running sums for

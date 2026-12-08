@@ -9,13 +9,13 @@
    "effect": "waterwaves",
    "values": {
     "strength": 0.05,
-    "scale": 80,
+    "scale": 130,
     "speed": 2.5,
     "exponent": 1.0
    },
    "mask": "required",
    "mask_advice": "Cover the loose hair only, never the face or the scalp line. Add a gradient with op mul from the roots (0) to the tips (1) so the tips move most. One mask per lock direction beats one mask for all hair; give each its own `direction`.",
-   "tune": "strength 0.02-0.08; scale 60-260 (larger = broader waves); speed 1.5-5. `direction` in radians turns the wave.",
+   "tune": "strength 0.02-0.08; scale 60-260 (larger = finer waves: about scale/6.3 crests across the layer); speed 1.5-5. `direction` in radians turns the wave.",
    "why": "The official guide names Water Waves for hair and clothes; measured median strength is 0.05, half the default."
   },
   {
@@ -24,14 +24,14 @@
    "effect": "waterwaves",
    "values": {
     "strength": 0.04,
-    "scale": 130,
+    "scale": 80,
     "speed": 2.0,
     "exponent": 1.0
    },
    "mask": "required",
    "mask_advice": "Cover the free-hanging part; fade to 0 where the cloth is attached (shoulder, waist, pole) with a gradient mul.",
    "tune": "strength 0.02-0.06; slower than hair.",
-   "why": "Cloth is heavier than hair: larger scale, lower speed."
+   "why": "Cloth is heavier than hair: broader waves (smaller scale; the stock shader runs sin(time*speed + position*scale)), lower speed."
   },
   {
    "id": "breathing",
@@ -185,7 +185,7 @@
    "effect": "depthparallax",
    "values": {},
    "mask": "none",
-   "mask_advice": "Needs a depth map texture (white = near): make a PNG, `wpforge tex image depth.png <project>/materials/depth.tex`, then `--texture depth=depth`.",
+   "mask_advice": "Needs a depth map texture (near = bright): `wpforge depth <project>` writes `materials/depth.tex` (optional AI provider, `wpforge ai setup` once); without it paint a PNG and `wpforge tex image depth.png <project>/materials/depth.tex`. Then `--texture depth=depth`.",
    "tune": "`scale` small (start with the default and halve it): too much tears edges.",
    "why": "The stock route to depth without cutting layers; quality depends entirely on the depth map."
   }
@@ -213,7 +213,7 @@
     "speed": 0.2
    },
    "scale": 1.5,
-   "why": "The most used preset in the measured scenes (17 uses), always faint: alpha 0.03-0.95, median 0.47; speed median 0.19."
+   "why": "The most used preset in the measured scenes (17 uses). Keep it faint and slow so it reads as haze, not smoke; stack two at different scales for depth."
   },
   {
    "id": "embers",
@@ -838,11 +838,12 @@
    "id": "hud-clock",
    "for": "a clock or date in a quiet corner",
    "commands": [
-    "wpforge add-text <project> \"12:34\" --x <px> --y <px> --size 40 --alpha 0.8 --name clock",
+    "wpforge add-text <project> \"12:34\" --x <px> --y <px> --size 40 --alpha 0.35 --name clock",
     "wpforge add-script <project> clock text clock",
+    "wpforge add-script <project> clock origin bob --set distance=8 --set seconds=90   (OLED: a slow drift so no pixel stays lit)",
     "wpforge add-property <project> show_clock --label \"Clock\" --bind clock.visible"
    ],
-   "why": "Always give a HUD a checkbox, and keep it dim on OLED."
+   "why": "Always give a HUD a checkbox. On OLED a static clock burns in: keep it dim (alpha 0.35 or a grey colour) and let it drift."
   },
   {
    "id": "score-game",

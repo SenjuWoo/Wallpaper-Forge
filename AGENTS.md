@@ -33,7 +33,7 @@ Python standard library only. The checkout is the install (`wpforge.cmd`).
 - AI providers: `data/ai-providers.json` (top-level pip pins, `constraints` for every transitive package, SHA-256 pinned
   models, evaluated-but-not-integrated models with the reason).
 - Recipes (element -> effect, values, mask advice): `data/recipes.json`. Script library: `data/scripts/*.js` (first line
-  is the forge's metadata). Routing: `data/routes.json`. Templates: `templates/<id>/template.json` + `effect.frag`.
+  is the forge's metadata: property, options, cursor, property_defaults). Routing: `data/routes.json`. Templates: `templates/<id>/template.json` + `effect.frag`.
 - Stock effect and particle catalogs are read from the installed engine (`assets.py`), never from a table.
 
 ## Where the logic lives

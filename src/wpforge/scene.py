@@ -370,9 +370,16 @@ def script_check(src: str) -> dict:
     """What a script exports and declares, read from its text (the engine compiles it; this only catches the obvious)."""
     exports = re.findall(r"export\s+function\s+(\w+)", src)
     unknown = [e for e in exports if e not in SCRIPT_EVENTS]
-    opts = re.findall(r"\.add(?:Slider|Checkbox|Text|Combo|Color)\(\s*\{[^}]*?name:\s*'([^']+)'[^}]*?value:\s*([^,}\n]+)", src, re.S)
+    opts = re.findall(r"\.add(?:Slider|Checkbox|Text|Combo|Color)\(\s*\{[^}]*?name:\s*['\"]([^'\"]+)['\"][^}]*?value:\s*([^,}\n]+)", src, re.S)
+    ranges = {}
+    for body in re.findall(r"\.addSlider\(\s*\{([^}]*)\}", src):
+        name = re.search(r"name:\s*['\"]([^'\"]+)['\"]", body)
+        lo, hi = (re.search(rf"\b{k}:\s*(-?[\d.]+(?:e-?\d+)?)", body) for k in ("min", "max"))
+        if name and lo and hi:
+            ranges[name.group(1)] = (float(lo.group(1)), float(hi.group(1)))
     return {"events": exports, "unknown_exports": unknown, "cursor": any(e in CURSOR_EVENTS for e in exports),
-            "options": {n: v.strip() for n, v in opts},
+            "options": {n: v.strip() for n, v in opts}, "slider_ranges": ranges,
+            "declares_options": "createScriptProperties" in src,
             "braces_balanced": src.count("{") == src.count("}") and src.count("(") == src.count(")")}
 
 
@@ -397,9 +404,13 @@ def add_script(project: Path, layer: str, prop: str, script: str, options: dict 
         raise ValueError("the script exports no event function (update, init, cursorClick, ...): the engine would never call it")
     if chk["unknown_exports"]:
         raise ValueError(f"unknown event function(s) {', '.join(chk['unknown_exports'])}; the engine calls: {', '.join(SCRIPT_EVENTS)}")
+    warn = []
     for k in (options or {}):
-        if chk["options"] and k not in chk["options"]:
+        if k in chk["options"]:
+            continue
+        if chk["options"] or not chk["declares_options"]:
             raise ValueError(f"script '{meta['id']}' has no option '{k}'; options: {', '.join(chk['options']) or 'none'}")
+        warn.append(f"could not read the options of script '{meta['id']}'; '{k}' was written unchecked")
     sp = project / "scene.json"
     scene = P.read_json(sp)
     obj = find_layer(scene, layer)
@@ -429,7 +440,6 @@ def add_script(project: Path, layer: str, prop: str, script: str, options: dict 
         holder.setdefault(prop, LAYER_PROPS[prop])
         where = f"layer property {prop}"
     wants = meta.get("property")
-    warn = []
     if wants and effect_id is None and prop not in wants and not ("number" in wants and prop == "alpha"):
         warn.append(f"script '{meta['id']}' is written for {', '.join(wants)}; on '{prop}' it may return the wrong type")
     if wants and effect_id is not None and "number" not in wants:
@@ -438,6 +448,17 @@ def add_script(project: Path, layer: str, prop: str, script: str, options: dict 
     start = cur.get("value") if isinstance(cur, dict) else cur
     entry = {"script": src, "value": start}
     opts = {k: _option(v) for k, v in (options or {}).items()}
+    # per-property defaults from the script's metadata (audio on scale: 1..1.2, not 0.3..1), unless given
+    applied = {k: v for k, v in ((meta.get("property_defaults") or {}).get(prop) or {}).items() if k not in opts}
+    opts = {**applied, **opts}
+    for k, v in opts.items():
+        rng = chk["slider_ranges"].get(k)
+        if rng is None:
+            continue
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v in (float("inf"), float("-inf")):
+            warn.append(f"option {k}={v!r} is not a number; the script's slider expects {rng[0]:g}..{rng[1]:g}")
+        elif not rng[0] <= v <= rng[1]:
+            warn.append(f"option {k}={v:g} is outside the script's slider range {rng[0]:g}..{rng[1]:g}; written as given")
     if isinstance(cur, dict) and "user" in cur:
         entry["user"] = cur["user"]
     if opts:
@@ -449,7 +470,7 @@ def add_script(project: Path, layer: str, prop: str, script: str, options: dict 
         warn.append(f"cursor events need an image or text layer; '{obj.get('name')}' is a {kind} layer")
     P.write_json(sp, scene)
     return {"layer": obj.get("name"), "bound": where, "script": meta["id"], "events": chk["events"], "options": opts,
-            "available_options": meta.get("options") or chk["options"], "warnings": warn}
+            "defaults_applied": applied, "available_options": meta.get("options") or chk["options"], "warnings": warn}
 
 
 def add_text(project: Path, assets: Path | None, text: str, x: float | None = None, y: float | None = None, pointsize: float = 32,

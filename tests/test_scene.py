@@ -185,6 +185,11 @@ class Scripts(unittest.TestCase):
             self.assertEqual(bool(meta.get("cursor")), c["cursor"], s["id"])
             self.assertNotIn("deg2rad(", src, s["id"])                               # a constant in the engine, not a function
             self.assertNotIn("wpforge:", src)
+            for prop, defaults in (meta.get("property_defaults") or {}).items():     # only real options, in range
+                self.assertIn(prop, meta["property"], s["id"])
+                for k, v in defaults.items():
+                    lo, hi = c["slider_ranges"][k]
+                    self.assertTrue(lo <= v <= hi, (s["id"], k, v))
 
     def test_bind_script_text_and_user_property(self):
         with tempfile.TemporaryDirectory() as d:
