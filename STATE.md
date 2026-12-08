@@ -3,16 +3,16 @@
 - **Version**: 0.7.0 (source of truth `src/wpforge/__init__.py`)
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
-- **Last known good**: `v0.6.0` (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.6.0) until v0.7.0 is released; rollback `v0.6.0`.
-- **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder. Gate: `wpforge verify` (`--quick` offline, half a second); tests alone: `python -I tests/run_tests.py`.
+- **Last known good**: `v0.7.0` @ 91a2737 (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.7.0); rollback `v0.6.0`.
+- **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder. Gate: `wpforge verify` (`--quick` offline, about a second); tests alone: `python -I tests/run_tests.py`.
 - **Install/update**: `git pull`, then `.\Install.ps1` (tests, agent skill, PATH, doctor verdict); `-WithAi` adds the providers.
 - **Docs**: `python tools/gen_docs.py` regenerates `docs/COMMANDS.md`; `--check` fails when it is stale.
 - **Logs**: JSON on stdout; capture/sweep reports in `<project>/.wpforge/captures/<ts>/capture.json`; engine log `<Wallpaper Engine>/log.txt`.
 
 ## NEXT ACTION
-- 0.7.0 release (PLAN.md R2): full `wpforge verify` on the tagged commit, push, CI + CodeQL on the exact SHA,
-  alerts, tag `v0.7.0`, release run, asset hash check, `Install.ps1`, `doctor` from a fresh shell. Then mark the PLAN
-  rows complete with `cmd:<command> @ <sha> exit=<n>`.
+- 0.7.0 is released. Next, by value: repeat the cold small-model image-scene run against the current skill and
+  record whether it reaches showpiece; detect an all-black or frozen frame set in `capture` and re-ask once; prove in
+  the engine whether a script bound to `angles` gets degrees or radians (spin, sway).
 
 ## Map
 - Commands: `src/wpforge/cli.py` (core), `cli_scene.py` (scene authoring). Per-module roles: `AGENTS.md` "Where the logic lives".
@@ -72,10 +72,16 @@
 - not exercised: cursor, click and audio reactions, hours on the desktop, multi-monitor; GPU probe without an NVIDIA
   driver (covered by a unit test only); the constraints on a platform other than Windows / Python 3.14.
 
-## Release evidence (v0.6.0, commit 8679dfd)
-- Gate on the candidate: full `wpforge verify` exit 0, `failures: []` (two live template renders); offline suite 81 OK.
-- CI run 47618853682 green on 8679dfd (6/6 jobs); CodeQL run 47618852618 green; alerts 0 / 0 / 0 after the push.
-- `release` run 47618956291 green; downloaded `wallpaper-forge-v0.6.0.zip` (463933 bytes) passes `sha256sum -c SHA256SUMS`.
-- `Install.ps1 -WithAi` exit 0; fresh PowerShell `wpforge --version` 0.6.0; `ai status` and `doctor` report providers ready.
+## Release evidence (v0.7.0, commit 91a2737)
+- Gate on the tagged commit: full `wpforge verify` exit 0, `failures: []` (four live template renders, 92 s); offline
+  suite 99 OK; `gen_docs --check` exit 0.
+- CI run 48160936460 green on 91a2737 (6/6 jobs; the Windows launcher step now runs `verify --quick` through
+  `wpforge.cmd`); CodeQL (actions, javascript-typescript, python) green; alerts 0 / 0 / 0 (Dependabot, code scanning,
+  secret scanning). The run before (48160252591 on 7a66d1c) failed on Ubuntu: `grid` checked PowerShell before the
+  missing-image-layer usage error; fixed in 91a2737.
+- `release` run 48161346713 green; downloaded `wallpaper-forge-v0.7.0.zip` (488823 bytes) passes `sha256sum -c
+  SHA256SUMS` with MANIFEST and RECEIPT; the zip holds `templates/oled-starfield` and `templates/neon-geometry`.
+- `Install.ps1` exit 0 ("wpforge doctor: ok"); fresh PowerShell with the stored PATH: `wpforge --version` 0.7.0,
+  `doctor` ok, `machine_lock` true, 0 failures.
 
-Older release evidence: CHANGELOG and `git show v0.5.1:STATE.md`.
+Older release evidence: CHANGELOG, `git show v0.6.0:STATE.md` and `git show v0.5.1:STATE.md`.
