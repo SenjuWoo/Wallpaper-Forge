@@ -318,6 +318,8 @@ def _capture_report(a, inst, proj: Path, out: Path, command: str, gate_skip: tup
         report["gpu"] = r["gpu"]
     if r.get("picture_error"):
         report["picture_error"] = r["picture_error"]          # sheet or motion map failed; the frames are intact
+    if r.get("restored_from_minimised"):
+        report["restored_from_minimised"] = r["restored_from_minimised"]   # the pop-out was minimised and brought back
     if r.get("engine_path"):
         report["engine_path"] = r["engine_path"]
     if r.get("fix"):

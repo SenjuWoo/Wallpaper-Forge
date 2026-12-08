@@ -1,7 +1,7 @@
 # Changelog
 
 ## [0.7.0] - 2026-12-08
-Owner audit: every 0.6.0 claim re-checked, twenty-four defects fixed (seventeen with a regression test), the slow paths
+Owner audit: every 0.6.0 claim re-checked, twenty-five defects fixed (seventeen with a regression test, the rest proven live or by source), the slow paths
 made fast, a GPU load probe in `capture` and two new OLED templates.
 
 ### Added
@@ -47,6 +47,10 @@ made fast, a GPU load probe in `capture` and two new OLED templates.
   the forge itself still runs on 3.10+.
 - Numeric options accepted `inf` (`add-light --size inf` wrote `inf` into scene.json); `nan` and `inf` are usage errors.
 - `validate` no longer crashes on a malformed binding such as `{"user": ["a"]}`.
+- `capture` failed with "no client area" when the pop-out was minimised mid-run (show desktop, minimise all; it took
+  out three of four template renders in one `verify` while the desktop was in use). The helper restores the window
+  without activating it, sends it back to the bottom and reads on (`restored_from_minimised` in the report; at most
+  three times). Proven live by minimising the pop-out during a capture: all frames rendered.
 - CI: the Windows launcher step ran `wpforge.cmd` without `call`, so cmd never came back from the first line and
   `verify --quick` through the launcher never ran. Both lines use `call` and fail the step on a non-zero exit.
 - Library scripts went NaN for good on hostile options: `bob`, `sway` and `pulse` with `seconds=0`, and `audio` with a

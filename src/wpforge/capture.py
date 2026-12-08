@@ -41,6 +41,8 @@ public static class WPF {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
   [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
@@ -73,8 +75,18 @@ public static class WPF {
         if (c.R > 0 && c.B > 0) { found = h; return false; } } return true; }, IntPtr.Zero);
     return found;
   }
+  // Show desktop (Win+D) or "minimise all" minimises the pop-out too and it has no client area to read. Restore it
+  // without activating it, send it back to the bottom and give the engine a moment to draw again; at most 3 times.
+  public static int Restored;
   public static Bitmap Grab(IntPtr h) {
     if (!IsWindow(h)) throw new InvalidOperationException("the pop-out window closed during capture");
+    if (IsIconic(h)) {
+      if (++Restored > 3) throw new InvalidOperationException("the pop-out window was minimised again after 3 restores (show desktop or minimise all during the capture)");
+      ShowWindow(h, 4);                                          // SW_SHOWNOACTIVATE
+      SetWindowPos(h, new IntPtr(1), 0, 0, 0, 0, 0x0013);
+      for (int t = 0; t < 2000 && IsIconic(h); t += 50) System.Threading.Thread.Sleep(50);
+      System.Threading.Thread.Sleep(400);
+    }
     RECT wr; GetWindowRect(h, out wr); RECT cr; GetClientRect(h, out cr);
     if (cr.R <= 0 || cr.B <= 0) throw new InvalidOperationException("the pop-out window has no client area (minimised or closing)");
     POINT pt = new POINT(); ClientToScreen(h, ref pt);
@@ -211,7 +223,7 @@ if ($frames -gt 1) {
 }
 # ConvertTo-Json writes nothing at all for $null in Windows PowerShell 5.1: spell null out
 function JsonOrNull($v) { if ($null -eq $v) { 'null' } else { ConvertTo-Json ([string]$v) } }
-[Console]::Out.Write('{"closed":' + $closed.ToString().ToLower() + ',"focus":"' + $focus + '","retried":' + $retried.ToString().ToLower() + ',"sheet":' + (JsonOrNull $sheet) + ',"motion":' + (JsonOrNull $motion) + ',"extra_error":' + (JsonOrNull $extraErr) + ',"frames":[' + ($out -join ',') + ']}')
+[Console]::Out.Write('{"closed":' + $closed.ToString().ToLower() + ',"focus":"' + $focus + '","retried":' + $retried.ToString().ToLower() + ',"restored":' + [WPF]::Restored + ',"sheet":' + (JsonOrNull $sheet) + ',"motion":' + (JsonOrNull $motion) + ',"extra_error":' + (JsonOrNull $extraErr) + ',"frames":[' + ($out -join ',') + ']}')
 """
 
 
@@ -555,4 +567,5 @@ def _capture(inst, project: Path, entry: Path, out_dir: Path, frames: int, inter
     return {"ok": not shader_errors, "shader_errors": shader_errors, "window": title, "size": [width, height], "frames": shots,
             "log": relevant, "we_started": started, "closed": bool(res["closed"]), "sheet": res.get("sheet"),
             "motion_map": res.get("motion"), "focus": focus, "asked_twice": bool(res.get("retried")), "gpu": gpu.report(),
-            **({"picture_error": res["extra_error"]} if res.get("extra_error") else {})}
+            **({"picture_error": res["extra_error"]} if res.get("extra_error") else {}),
+            **({"restored_from_minimised": res["restored"]} if res.get("restored") else {})}
