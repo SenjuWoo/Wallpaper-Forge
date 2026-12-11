@@ -20,7 +20,8 @@ Example: `wpforge capabilities --brief`
 | Argument | Required | Description |
 |---|---|---|
 | `name` | no | one command: its options and an example |
-| `--brief` | no | one line and an example per command (a quarter of the full listing) |
+| `--brief` | no | one line per command (a quarter of the full listing) |
+| `--examples` | no | add one working call per command (off by default: listings carry syntax, not worked examples) |
 
 ## `wpforge verify`
 

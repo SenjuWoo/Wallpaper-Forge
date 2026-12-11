@@ -1,6 +1,6 @@
 # STATE - Wallpaper Forge
 
-- **Version**: 0.7.0 (source of truth `src/wpforge/__init__.py`)
+- **Version**: 0.7.1 (source of truth `src/wpforge/__init__.py`)
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
 - **Last known good**: `v0.7.0` @ 91a2737 (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.7.0); rollback `v0.6.0`.
@@ -20,6 +20,8 @@
 - Tests: `tests/` (offline, about 3 s). Live proof: `wpforge verify` renders every template (about 18 s each).
 
 ## Done
+- 0.7.1: examples on demand — no worked call in subcommand `--help` epilogues or default `capabilities`
+  listings; `capabilities --examples` (or one command by name, or a usage error) still carries them.
 - CLI: doctor, verify, capabilities, plan, facts, templates, template-check, new, validate, lint, capture, sweep,
   oled-check, apply, bump, package; image scenes (grid, mask, effects, particles, recipes, add-*, set-layer, add-light,
   cut, scene-set, layers, remove); interaction (scripts, add-script, add-text, add-sound, add-property); review, study,

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 def render() -> str:
     from .verify import _cli
-    _, caps = _cli("capabilities")
+    _, caps = _cli("capabilities", "--examples")
     lines = ["# Command reference", "",
              "Generated from the live parser by `python tools/gen_docs.py`; do not edit by hand.", "",
              "Every command prints one JSON object on stdout; stderr stays empty. Exit codes: " +

@@ -112,7 +112,10 @@ def cmd_capabilities(a) -> int:
             if a.name and name != a.name:
                 continue
             if a.brief:
-                cmds.append({"command": name, "help": sp.description, "example": EXAMPLES.get(name)})
+                entry = {"command": name, "help": sp.description}
+                if getattr(a, "examples", False):
+                    entry["example"] = EXAMPLES.get(name)
+                cmds.append(entry)
                 continue
             opts = []
             for o in sp._actions:
@@ -121,7 +124,10 @@ def cmd_capabilities(a) -> int:
                 positional_required = not o.option_strings and o.nargs not in ("?", "*")
                 opts.append({"name": o.option_strings[0] if o.option_strings else o.dest, "help": o.help,
                              "required": bool(o.required) or positional_required})
-            cmds.append({"command": name, "help": sp.description, "example": EXAMPLES.get(name), "args": opts})
+            entry = {"command": name, "help": sp.description, "args": opts}
+            if getattr(a, "examples", False) or a.name:   # worked examples are on demand, never in a default listing
+                entry["example"] = EXAMPLES.get(name)
+            cmds.append(entry)
     if a.name and not cmds:
         raise CliError(f"no command '{a.name}'", EXIT_USAGE, **_nearest(a.name, list(EXAMPLES)))
     out = {"command": "capabilities", "commands": cmds}
@@ -129,7 +135,7 @@ def cmd_capabilities(a) -> int:
         out.update(templates=[t["id"] for t in T.list_templates()],
                    exit_codes={"0": "ok", "1": "check failed", "2": "usage", "3": "environment (WE missing)"})
     if a.brief:
-        out["next"] = "wpforge capabilities <command> lists one command's options and an example"
+        out["next"] = "wpforge capabilities <command> lists one command's options and an example; --examples adds one working call per command"
     return emit(out)
 
 
@@ -671,7 +677,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", metavar="<command>")
 
     def add(name, fn, desc, example):
-        sp = sub.add_parser(name, description=desc, help=desc, epilog=f"example: {example}")
+        sp = sub.add_parser(name, description=desc, help=desc, epilog=f"example on demand: wpforge capabilities {name}")
         sp.set_defaults(fn=fn)
         EXAMPLES[name] = example
         return sp
@@ -681,7 +687,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("capabilities", cmd_capabilities, "List commands and options (generated from this parser)",
              'wpforge capabilities --brief')
     sp.add_argument("name", nargs="?", help="one command: its options and an example")
-    sp.add_argument("--brief", action="store_true", help="one line and an example per command (a quarter of the full listing)")
+    sp.add_argument("--brief", action="store_true", help="one line per command (a quarter of the full listing)")
+    sp.add_argument("--examples", action="store_true", help="add one working call per command (off by default: listings carry syntax, not worked examples)")
     sp = add("verify", cmd_verify, "Run every check and end with a `failures` list: the forge itself, or one project",
              "wpforge verify --quick")
     sp.add_argument("project", nargs="?", help="project folder or name (default: verify the forge itself)")

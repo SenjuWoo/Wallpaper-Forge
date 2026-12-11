@@ -57,8 +57,10 @@ Repeat mask + add-effect per element until `review` says `showpiece` AND the she
   `masks/body_left`); the `use` field of the mask report is the exact name.
 - Shell quoting eats JSON on Windows: write the shapes to a file and pass `--shapes @hair.json`.
 - `capture` sizes its window to the canvas (portrait pictures give a portrait window); leave `--width/--height` out.
-- `wpforge capabilities --brief` lists every command with an example; `wpforge capabilities <command>` one command's
-  options. Do not print the full `capabilities` unless you need all of it.
+- `wpforge capabilities --brief` lists every command (syntax only — no worked examples by default);
+`wpforge capabilities <command>` one command's options and its example. Add `--examples` only when a worked
+call is actually needed: toy calls in default context anchor the next task at toy quality.
+Do not print the full `capabilities` unless you need all of it.
 - Wrong effect or value? `add-effect` prints the effect id; `wpforge layers <project>` lists them;
   `wpforge remove <project> picture --effect <id>`, then add it again.
 - Camera drift or mouse parallax (`scene-set camerashake=true ...`): first `wpforge set-layer <project> picture

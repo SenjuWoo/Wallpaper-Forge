@@ -4,7 +4,7 @@ How good the current version really is, scored from evidence. "Done" means the
 tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
-Version: 0.7.0
+Version: 0.7.1
 Commit: 91a2737 (v0.7.0)
 Date: 2026-12-08
 Assessor: the session that ran the 0.7.0 owner audit, from runs measured in that session (two full verifies with four live template renders, real-time captures and sweeps of the new templates with their sheets looked at, a marked-picture rotation capture, from-zero `ai setup` with a freeze diff, byte-identity of the PNG decoder on 1054 real files, an independent verifier pass, a data-and-scripts audit with a hostile-option script harness, a live minimise-during-capture run), not from memory of writing it

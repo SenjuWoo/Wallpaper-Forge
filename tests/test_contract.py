@@ -75,6 +75,21 @@ class Usage(unittest.TestCase):
         self.assertTrue(one["commands"][0]["args"])
         self.assertEqual(run_cli("capabilities", "nope")[0], 2)
 
+    def test_examples_are_on_demand_not_in_default_listings_or_help(self):
+        for argv in (("capabilities",), ("capabilities", "--brief")):
+            _, listing = run_cli(*argv)
+            self.assertTrue(all("example" not in c for c in listing["commands"]), argv)
+        _, with_examples = run_cli("capabilities", "--brief", "--examples")
+        self.assertEqual({c["command"] for c in with_examples["commands"]}, set(cli.EXAMPLES))
+        self.assertTrue(all(c["example"] for c in with_examples["commands"]))
+        _, one = run_cli("capabilities", "validate")
+        self.assertEqual(one["commands"][0]["example"], cli.EXAMPLES["validate"])
+        parser = cli.build_parser()
+        sub = next(a for a in parser._actions if getattr(a, "choices", None) and "validate" in a.choices)
+        text = sub.choices["validate"].format_help()
+        self.assertNotIn(cli.EXAMPLES["validate"], text)   # --help points at the example, never prints the worked call
+        self.assertIn("capabilities validate", text)
+
     def test_plan_offers_directions_once_and_a_motion_rubric(self):
         _, r = run_cli("plan", "make this picture of a girl alive")
         self.assertEqual(r["route"], "image-scene")
