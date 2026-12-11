@@ -3,7 +3,7 @@
 - **Version**: 0.7.2 (source of truth `src/wpforge/__init__.py`)
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
-- **Last known good**: `v0.7.1` @ 6bf308a (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.7.1); rollback `v0.7.0`.
+- **Last known good**: `v0.7.2` @ 5597451 (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.7.2); rollback `v0.7.1`.
 - **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder. Gate: `wpforge verify` (`--quick` offline, about a second); tests alone: `python -I tests/run_tests.py`.
 - **Install/update**: `git pull`, then `.\Install.ps1` (tests, agent skill, PATH, doctor verdict); `-WithAi` adds the providers.
 - **Docs**: `python tools/gen_docs.py` regenerates `docs/COMMANDS.md`; `--check` fails when it is stale.
@@ -73,6 +73,12 @@
   colour type and filter); total decode 1403 s -> 135 s.
 - not exercised: cursor, click and audio reactions, hours on the desktop, multi-monitor; GPU probe without an NVIDIA
   driver (covered by a unit test only); the constraints on a platform other than Windows / Python 3.14.
+
+## Release evidence (v0.7.2, commit 5597451)
+- Docs-only release (write-ups to `docs/case-studies/`, `lesson-inbox/` replaces FIELD-REPORTS.md). Offline suite 100
+  OK, `verify --quick` ok, `gen_docs --check` exit 0; CI green on 871cac7 and 5597451; release run 48880199955 green;
+  downloaded `wallpaper-forge-v0.7.2.zip` (487846 bytes, sha256 `5b742e76…d6c4`) passes `sha256sum -c SHA256SUMS`;
+  the archive holds `docs/case-studies/` and no `docs/lessons/`; alerts 0 / 0 / 0. Full verify with live renders not re-run.
 
 ## Release evidence (v0.7.1, commit 6bf308a)
 - Gate on the tagged commit: offline suite 100 OK (including the fixed public-text test, which no longer scans
