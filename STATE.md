@@ -3,14 +3,14 @@
 - **Version**: 0.7.1 (source of truth `src/wpforge/__init__.py`)
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
-- **Last known good**: `v0.7.0` @ 91a2737 (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.7.0); rollback `v0.6.0`.
+- **Last known good**: `v0.7.1` @ 6bf308a (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.7.1); rollback `v0.7.0`.
 - **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder. Gate: `wpforge verify` (`--quick` offline, about a second); tests alone: `python -I tests/run_tests.py`.
 - **Install/update**: `git pull`, then `.\Install.ps1` (tests, agent skill, PATH, doctor verdict); `-WithAi` adds the providers.
 - **Docs**: `python tools/gen_docs.py` regenerates `docs/COMMANDS.md`; `--check` fails when it is stale.
 - **Logs**: JSON on stdout; capture/sweep reports in `<project>/.wpforge/captures/<ts>/capture.json`; engine log `<Wallpaper Engine>/log.txt`.
 
 ## NEXT ACTION
-- 0.7.0 is released. Next, by value: repeat the cold small-model image-scene run against the current skill and
+- 0.7.1 is released. Next, by value: repeat the cold small-model image-scene run against the current skill and
   record whether it reaches showpiece; detect an all-black or frozen frame set in `capture` and re-ask once; prove in
   the engine whether a script bound to `angles` gets degrees or radians (spin, sway).
 
@@ -73,6 +73,16 @@
   colour type and filter); total decode 1403 s -> 135 s.
 - not exercised: cursor, click and audio reactions, hours on the desktop, multi-monitor; GPU probe without an NVIDIA
   driver (covered by a unit test only); the constraints on a platform other than Windows / Python 3.14.
+
+## Release evidence (v0.7.1, commit 6bf308a)
+- Gate on the tagged commit: offline suite 100 OK (including the fixed public-text test, which no longer scans
+  ignored local lesson dropoffs); `verify --quick` ok, failures []; `gen_docs --check` exit 0.
+- CI run 48723050921 green on 6bf308a (Windows + Ubuntu, Python 3.10/3.14/3.15); alerts 0 / 0 / 0 (Dependabot,
+  code scanning, secret scanning) queried before tagging.
+- The first tag push (release run 48722906787 on f773171) failed at the release-notes step: the 0.7.1 changelog
+  section had no `- ` bullet lines. Fixed in 6bf308a; the unpublished tag was moved to 6bf308a and re-pushed.
+- `release` run 48723203927 green; downloaded `wallpaper-forge-v0.7.1.zip` (487122 bytes, sha256 `e1caf0d2…`)
+  passes `sha256sum -c SHA256SUMS` with MANIFEST and RECEIPT; the RECEIPT commit is 6bf308a.
 
 ## Release evidence (v0.7.0, commit 91a2737)
 - Gate on the tagged commit: full `wpforge verify` exit 0, `failures: []` (four live template renders, 92 s); offline
