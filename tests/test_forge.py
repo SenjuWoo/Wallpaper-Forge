@@ -329,9 +329,10 @@ class Docs(unittest.TestCase):
         self.assertEqual(current, docgen.render(), "run: python tools/gen_docs.py")
 
     def test_public_text_has_no_machine_paths(self):
+        # lessons/, dist/, .wpforge/ and FIELD-REPORTS.md are local or ignored output, not shipped public text.
         bad = re.compile(r"[A-Za-z]:[\\/](Users|Backup)\b|SteamLibrary", re.I)
         for f in ROOT.rglob("*"):
-            if f.is_file() and f.suffix in {".md", ".json", ".py", ".yml", ".ps1", ".cmd", ".frag", ".toml"}                     and not {".git", "__pycache__", "tests"} & set(f.parts):
+            if f.is_file() and f.suffix in {".md", ".json", ".py", ".yml", ".ps1", ".cmd", ".frag", ".toml"}                     and not {".git", "__pycache__", "tests", "lessons", "dist", ".wpforge", "FIELD-REPORTS.md"} & set(f.parts):
                 self.assertIsNone(bad.search(f.read_text(encoding="utf-8", errors="replace")), str(f))
 
 class AiProviders(unittest.TestCase):

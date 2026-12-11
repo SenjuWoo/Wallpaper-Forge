@@ -5,7 +5,9 @@ Context rot: worked examples are no longer printed by default. Subcommand `--hel
 `example: <call>` line (now a pointer to `wpforge capabilities <command>`), and `capabilities` listings omit
 the per-command `example` unless `--examples` is passed. A single-command description still carries its
 example, and usage errors still attach the right call — both are asked for, not default-seen. The generated
-command reference is unchanged: the doc generator now asks for `--examples` internally.
+command reference is unchanged: the doc generator now asks for `--examples` internally. Also fixed the
+public-text test so it no longer scans ignored local lesson dropoffs (the offline suite failed on a
+developer machine while CI stayed green).
 
 ## [0.7.0] - 2026-12-08
 Owner audit: every 0.6.0 claim re-checked, twenty-five defects fixed (seventeen with a regression test, the rest proven live or by source), the slow paths
