@@ -111,7 +111,7 @@ and masks, particles and scripts, and decodes textures to look at. For your own 
 `wpforge sweep <project>` -> `wpforge bump <project> 1.0.0 --note "..."` -> `wpforge package <project>`.
 `wpforge verify <project>` runs validate, capture, gate and review in one go and ends with a `failures` list.
 Gate profiles: `scene` (lit pictures: rendered and alive) is the default with `--image`; `oled` for templates;
-override with `--profile`. Textures: `wpforge tex image|video|info`. Lessons for special builds: `docs/lessons/`.
+override with `--profile`. Textures: `wpforge tex image|video|info`. Case studies of special builds: `docs/case-studies/`.
 
 ## Boundaries
 - `capture` never touches the desktop wallpaper and hands the keyboard back (`focus` in its report). `apply` changes
@@ -121,4 +121,4 @@ override with `--profile`. Textures: `wpforge tex image|video|info`. Lessons for
 - Report evidence separately: validate (structure), capture (compile + render + gate), review (parts present), what
   was not proven (long runs, multi-monitor, cursor/audio reactions).
 - Puppet-warp bones (`.mdl`) are read, not written: rig those in the WE editor.
-- A forge defect: note it in the forge's `FIELD-REPORTS.md`, work around it, carry on.
+- A forge defect: drop a defect lesson for it (bundle `field_report.py wallpaper-forge --title ...`, lands in the forge's `lesson-inbox/`), work around it, carry on.

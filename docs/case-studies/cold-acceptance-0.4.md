@@ -1,4 +1,4 @@
-# Lesson: what small models stumbled on (cold acceptance runs for 0.4.0)
+# Case study: what small models stumbled on (cold acceptance runs for 0.4.0)
 
 Two smaller models were each given one still picture and only the agent skill file, and asked for a living scene.
 What they hit, and what the forge does about it now.

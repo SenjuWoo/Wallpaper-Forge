@@ -1,4 +1,4 @@
-# Lesson: the hidden-form nebula (IYKYK)
+# Case study: the hidden-form nebula (IYKYK)
 
 A full-screen procedural nebula in which a short reference clip secretly drives the motion. Anyone who doesn't know
 sees a living nebula. People who know the clip recognise the form that opens and breathes inside it. An optional

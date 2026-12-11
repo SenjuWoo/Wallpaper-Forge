@@ -1,4 +1,4 @@
-# Lesson: the "nothing to see here" beach (an illustration turned into a living, playable OLED wallpaper)
+# Case study: the "nothing to see here" beach (an illustration turned into a living, playable OLED wallpaper)
 
 A supplied fan illustration, a top-down beach scene with a sand sculpture, props, gulls and onlookers, became a
 2560x1440 web wallpaper. It has a moonlit OLED night grade, music-driven soft-body motion, mouse click/drag

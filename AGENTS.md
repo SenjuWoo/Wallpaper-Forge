@@ -80,4 +80,4 @@ and a live render of every template; it ends with a `failures` list - empty mean
 also `wpforge sweep` of a scaffolded project; for a scene-authoring, recipe or script change a live capture of a project
 that uses it. Look at the contact sheet.
 
-Read `FIELD-REPORTS.md` first if it exists: entries are defects other sessions hit.
+Read `lesson-inbox/` first if it exists: defects and better ways other sessions found. Fold in what holds, then `lesson.py done <file>`.

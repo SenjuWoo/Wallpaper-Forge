@@ -1,6 +1,6 @@
 # STATE - Wallpaper Forge
 
-- **Version**: 0.7.1 (source of truth `src/wpforge/__init__.py`)
+- **Version**: 0.7.2 (source of truth `src/wpforge/__init__.py`)
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
 - **Last known good**: `v0.7.1` @ 6bf308a (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.7.1); rollback `v0.7.0`.
@@ -10,7 +10,7 @@
 - **Logs**: JSON on stdout; capture/sweep reports in `<project>/.wpforge/captures/<ts>/capture.json`; engine log `<Wallpaper Engine>/log.txt`.
 
 ## NEXT ACTION
-- 0.7.1 is released. Next, by value: repeat the cold small-model image-scene run against the current skill and
+- 0.7.2 (write-ups in `docs/case-studies/`, `lesson-inbox/` replaces FIELD-REPORTS.md) is the current release. Next, by value: repeat the cold small-model image-scene run against the current skill and
   record whether it reaches showpiece; detect an all-black or frozen frame set in `capture` and re-ask once; prove in
   the engine whether a script bound to `angles` gets degrees or radians (spin, sway).
 

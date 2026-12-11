@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.2] - 2026-12-11
+- Finished-wallpaper write-ups moved from `docs/lessons/` to `docs/case-studies/` (routes and facts point there).
+- Defects other sessions hit now land in `lesson-inbox/` (bundle `lesson.py` / `field_report.py`); `FIELD-REPORTS.md` is retired.
+
 ## [0.7.1] - 2026-12-11
 - Context rot: worked examples are no longer printed by default. Subcommand `--help` epilogues dropped the
   `example: <call>` line (now a pointer to `wpforge capabilities <command>`), and `capabilities` listings omit

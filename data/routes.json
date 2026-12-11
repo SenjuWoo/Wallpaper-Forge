@@ -318,9 +318,9 @@
     "lens",
     "subliminal"
    ],
-   "summary": "Procedural scene where a reference clip secretly shapes the motion (a hidden form only people in the know will spot), optionally with an x-ray reveal of the original. Full write-up: docs/lessons/hidden-form-nebula.md.",
+   "summary": "Procedural scene where a reference clip secretly shapes the motion (a hidden form only people in the know will spot), optionally with an x-ray reveal of the original. Full write-up: docs/case-studies/hidden-form-nebula.md.",
    "steps": [
-    "read docs/lessons/hidden-form-nebula.md (what worked, what failed, numbers)",
+    "read docs/case-studies/hidden-form-nebula.md (what worked, what failed, numbers)",
     "make a seamless loop of the reference and crop it to the subject (ffmpeg)",
     "pack 64 blurred gray frames into a density atlas; wpforge tex image <atlas.png> materials/effects/<name>.tex",
     "wpforge new <name> --template shader-starter; write the nebula, let the atlas carve gas and comb strands",

@@ -3,4 +3,4 @@ __pycache__/
 .wpforge/
 dist/
 *.tmp
-FIELD-REPORTS.md
+/lesson-inbox/
