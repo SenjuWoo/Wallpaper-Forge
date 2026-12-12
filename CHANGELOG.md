@@ -2,6 +2,7 @@
 
 ## [0.7.3] - 2026-12-11
 
+- `--json` accepted on every command; `capabilities`/`plan` covered by `tests/test_agent_contract.py`; opt-in MCP bridge (`forge_mcp.py`).
 AI-first contract: --json accepted on every command, capabilities and plan on every forge, an opt-in stdio MCP bridge (python forge_mcp.py: plan, capabilities, doctor, run), and an agent-contract test in the suite.
 
 ## [0.7.2] - 2026-12-11
