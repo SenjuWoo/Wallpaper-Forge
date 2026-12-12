@@ -122,3 +122,10 @@ override with `--profile`. Textures: `wpforge tex image|video|info`. Case studie
   was not proven (long runs, multi-monitor, cursor/audio reactions).
 - Puppet-warp bones (`.mdl`) are read, not written: rig those in the WE editor.
 - A forge defect: drop a defect lesson for it (bundle `field_report.py wallpaper-forge --title ...`, lands in the forge's `lesson-inbox/`), work around it, carry on.
+
+## Agent contract (all forges)
+
+- Every command accepts `--json` (JSON on stdout; errors are one JSON envelope on stdout, stderr stays empty, exit 2 = usage). `--version` exits 0.
+- ``wpforge.cmd <cmd>`` — `capabilities` is brief by default (full dump behind its flag); `doctor` and `plan "<task>"` exist on every forge.
+- MCP: opt-in MCP bridge `forge_mcp.py`: tools `plan` / `capabilities` / `doctor` / `run`, stdio, never auto-started.
+- Conformance: this repo's `test_agent_contract.py` runs in its suite/CI.
