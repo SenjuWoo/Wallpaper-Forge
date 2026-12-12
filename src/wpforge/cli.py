@@ -823,7 +823,7 @@ def _usage_report(argv: list[str], e: CliError) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     _utf8_streams()
-    argv = list(sys.argv[1:] if argv is None else argv)
+    argv = [x for x in (sys.argv[1:] if argv is None else argv) if x != "--json"]  # output is always JSON: accept the --json agents pass to every forge
     parser = build_parser()
     try:
         a = parser.parse_args(argv)

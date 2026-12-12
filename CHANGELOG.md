@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3 - 2026-12-11
+
+AI-first contract: --json accepted on every command, capabilities and plan on every forge, an opt-in stdio MCP bridge (python forge_mcp.py: plan, capabilities, doctor, run), and an agent-contract test in the suite.
+
 ## [0.7.2] - 2026-12-11
 - Finished-wallpaper write-ups moved from `docs/lessons/` to `docs/case-studies/` (routes and facts point there).
 - Defects other sessions hit now land in `lesson-inbox/` (bundle `lesson.py` / `field_report.py`); `FIELD-REPORTS.md` is retired.
