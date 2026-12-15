@@ -127,7 +127,7 @@
     "amplitude: each motion is small. Start at the recipe's strength (at or below the effect's default) and raise it only when motion.jpg shows nothing in the region",
     "attachment: a region moves from where it is anchored. Paint the flow map from the fixed end (hair root, shoulder strap, branch) toward the free end, and let the mask fade to 0 at the anchor so the join does not tear",
     "secondary motion: neighbouring regions never move in step. Give each its own mask and effect with a different speed (x0.7 .. x1.3) or a time-offset map, so hair, cloth and chest read as separate things",
-    "settle: jiggle is not wobble. Jiggle = `shake` on a small region, higher speed, friction above 1 so it snaps and settles; sway or breathing = the same effect, larger region, low speed, friction 1. Pick by what the element is made of",
+    "settle: jiggle is not wobble. Jiggle = `shake` on a small region, higher speed, friction above 1 so it snaps and settles; sway or breathing = the same effect, larger region, low speed, friction 1. Pick by what the element is made of. A large soft mass that hangs from one attachment swings as one body about its anchor over a clean plate: `wpforge recipes hanging-mass-swing`",
     "loop: no visible restart. Periodic effects loop by themselves; a script or particle burst needs a period that divides the others or it pops",
     "separation: a thing that moves on its own in front of the picture is its own layer (`cut`), not a masked region of the background",
     "audio: bind a motion to music only when the request asks for it (the `shake` and `pulse` audio response option); otherwise it stays time-driven and works in silence",

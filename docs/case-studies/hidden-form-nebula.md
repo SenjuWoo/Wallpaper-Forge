@@ -127,23 +127,32 @@ What works:
    ```
    (`-t 40` gave 1190 frames, 39.67 s: minterpolate drops the last interval. Count frames, don't trust `-t`.)
 
-2. **Stamp a timecode into the video**: four flat 180x24 px blocks in the bottom rows: black reference (20), white
-   reference (235), coarse phase `p`, fine phase `frac(16p)`, gray value `20 + 215 * v`. Asset Forge's
-   `video timecode` does this.
+2. **Stamp a timecode into the video**: five flat blocks of equal width (fifths) in the bottom 24 rows: black
+   reference (20), white reference (235), coarse phase `p` (frame / frames), fine phase `frac(16p)` and finer phase
+   `frac(256p)`, each stored as gray `20 + 215 * v`. Asset Forge's `video timecode` (0.18 and later) does this and
+   refuses clips over 18,000 frames (10 minutes at 30 fps); the finer block keeps every frame exact up to there.
+   Clips stamped by Asset Forge 0.10-0.17 carry the old layout (four blocks in quarters, no finer block): re-stamp
+   them, or keep a shader that samples quarters for them.
 
-3. **Read it in the shader** and use it as the form's frame index. Normalising by the two reference blocks makes it
-   independent of how the decoder maps the colour range:
+3. **Read it in the shader** and use it as the form's frame index. Sample the middle of each fifth and normalise
+   blocks 3-5 by the two references, so the result does not depend on how the decoder maps the colour range; then
+   refine the fine phase with the finer one, `f' = (floor(16f - g + 0.5) + g) / 16`, and
+   `p = frac((floor(16c - f' + 0.5) + f') / 16)`:
 
    ```glsl
-   float tcB = dot(texSample2D(g_Texture4, vec2(0.125, tcY) * rs).rgb, lw);  // black ref
-   float tcW = dot(texSample2D(g_Texture4, vec2(0.375, tcY) * rs).rgb, lw);  // white ref
-   float c = saturate((dot(texSample2D(g_Texture4, vec2(0.625, tcY) * rs).rgb, lw) - tcB) / max(tcW - tcB, 0.001));
-   float f = saturate((dot(texSample2D(g_Texture4, vec2(0.875, tcY) * rs).rgb, lw) - tcB) / max(tcW - tcB, 0.001));
-   float phase = frac((floor(c * 16.0 - f + 0.5) + f) / 16.0);
+   float tcB = dot(texSample2D(g_Texture4, vec2(0.1, tcY) * rs).rgb, lw);    // black ref
+   float tcW = dot(texSample2D(g_Texture4, vec2(0.3, tcY) * rs).rgb, lw);    // white ref
+   float tcR = max(tcW - tcB, 0.001);
+   float c = saturate((dot(texSample2D(g_Texture4, vec2(0.5, tcY) * rs).rgb, lw) - tcB) / tcR);
+   float f = saturate((dot(texSample2D(g_Texture4, vec2(0.7, tcY) * rs).rgb, lw) - tcB) / tcR);
+   float g = saturate((dot(texSample2D(g_Texture4, vec2(0.9, tcY) * rs).rgb, lw) - tcB) / tcR);
+   float f2 = (floor(f * 16.0 - g + 0.5) + g) / 16.0;
+   float phase = frac((floor(c * 16.0 - f2 + 0.5) + f2) / 16.0);
    float ok = step(0.4, tcW - tcB);                 // no video yet -> fall back to g_Time
    float mph = mix(frac(g_Time / period), phase, ok) * 64.0;
    ```
-   Keep the strip out of the reveal (window the video at `v.y < 0.975`).
+   Keep the strip out of the reveal (window the video at `v.y < 0.975`). The wallpaper this write-up describes was
+   built with the earlier four-block strip; the code above is the current layout.
 
 4. Wrap the mp4: `wpforge tex video synced40.mp4 materials/effects/<name>_video.tex` (H.264 yuv420p; High 4:4:4
    shows black).

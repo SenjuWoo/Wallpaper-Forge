@@ -128,13 +128,13 @@ Thresholds and their reasons live in [`data/oled-rules.json`](data/oled-rules.js
 |---|---|
 | `doctor` | Forge health, Wallpaper Engine discovery, capture tooling - separate verdicts |
 | `verify [project] [--quick]` | Every check in one run, ending with a `failures` list; `--quick` is offline and takes about a second |
-| `capabilities [command] [--brief]` | Every command and option with a working example, generated from the parser |
+| `capabilities [command] [--full]` | One line per command by default; one command's options and example by name; `--full` every option (generated from the parser) |
 | `plan "<request>"` | Route a request: steps, facts, what to avoid |
-| `facts [query]` | Verified Wallpaper Engine facts with their source |
+| `facts [query] [--all]` | Verified Wallpaper Engine facts with their source: an index by default, the matching facts in full for a query |
 | `templates`, `template-check` | List templates; check shader lint and control wiring |
 | `new` | Create a project from a template or from a picture (`--image`); `--into` an existing folder, with backup |
 | `grid`, `mask` | Coordinate grid over a picture; effect masks and flow maps from shapes or a PNG |
-| `effects`, `particles`, `recipes` | What the installed engine ships, and tuned starting points for each part of a picture |
+| `effects`, `particles`, `recipes` | What the installed engine ships (`effects --full` adds value names), tuned starting points for each part of a picture, and techniques for project-local shaders |
 | `add-image`, `add-effect`, `add-particles` | Layers, masked stock effects, particle presets |
 | `set-layer`, `add-light`, `cut` | Move, scale and order layers; a soft glow layer; lift an object out of a picture onto its own layer |
 | `scripts`, `add-script`, `add-text`, `add-sound`, `add-property` | SceneScript library, text and sound layers, user settings |
@@ -168,14 +168,17 @@ Full reference with every option: [docs/COMMANDS.md](docs/COMMANDS.md). Exit cod
   project's own effects and to the wallpaper instance the capture opened; every capture uses its own window, so runs in
   parallel never mix.
 - **Facts.** [`data/we-facts.json`](data/we-facts.json) records each file-format and engine fact with where it was
-  verified (installed assets, Workshop scenes, live engine runs), checked against Wallpaper Engine 2.8.52.
+  verified (installed assets, Workshop scenes, live engine runs), checked against Wallpaper Engine 2.8.52; `wpforge verify`
+  re-checks every recipe against the engine you have installed.
 - **Boundaries.** The Wallpaper Engine install and Workshop content are read-only. Writes go to the project you name.
   `capture` and `sweep` never change your desktop wallpaper; `apply` does and runs only when asked. Publishing to the
   Workshop stays a manual step in the Wallpaper Engine editor.
 
 ## For AI agents
 
-[AGENTS.md](AGENTS.md) is the runbook and `skills/wallpaper-forge/SKILL.md` the skill `Install.ps1` installs.
+[AGENTS.md](AGENTS.md) is the runbook (`CLAUDE.md` points at it) and `skills/wallpaper-forge/SKILL.md` the skill
+`Install.ps1` installs; `wpforge doctor` says when an installed skill copy no longer matches the checkout. An opt-in
+MCP bridge (`python forge_mcp.py`: plan, capabilities, doctor, run over stdio) is never started on its own.
 Start every task with `wpforge doctor` and `wpforge plan "<request>"`, read [docs/PLAYBOOK.md](docs/PLAYBOOK.md) once,
 and report evidence in tiers: structural (`validate`), render (`capture`), gate, parts present (`review`);
 `wpforge verify <project>` runs them in one go. Long-run
@@ -183,12 +186,13 @@ desktop behaviour and cursor or audio reactions are not proven by any of them.
 
 ## Status
 
-0.6.0: image scenes from a still picture, masks, stock effects and particles, SceneScript interaction, text and sound
+Image scenes from a still picture, masks, stock effects and particles, SceneScript interaction, text and sound
 layers, user settings, scene review and study, next to the procedural shader templates. Optional AI providers
 (`wpforge ai setup`): generated depth maps for `depthparallax` and salient-foreground mattes for masks and cuts -
 the core stays dependency-free and every authoring path works without them. Web and video wallpapers are
 validated, captured, versioned and packaged but not authored. Not yet: writing puppet-warp rigs (bones, `.mdl`),
-text/point-prompted segmentation (SAM-class models; evaluated, see `data/ai-providers.json`), 3D model layers.
+text/point-prompted segmentation (SAM-class models; evaluated, see `data/ai-providers.json`), 3D model layers,
+real-time clip capture. What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 

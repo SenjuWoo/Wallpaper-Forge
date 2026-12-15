@@ -113,6 +113,16 @@ A recipe id fills in tuned values; `--set key=value` overrides one. `wpforge eff
 the underlying effect with its default and range. Effects on a layer run in the order they were added: warps first,
 light (pulse, rays) after, film grain last.
 
+Small motions use the stock effects above (`breathing` is `shake` on a small region; a jiggle is the same at higher
+speed, see the plan's `motion_rubric`). A large soft mass
+that hangs and swings from one attachment (breasts, a belly, a heavy bag, a hanging lamp) needs more than a wave: the
+stock warps either barely move it or drag the background along. Write a project-local effect instead
+(`wpforge recipes hanging-mass-swing`): rotate the source back about the anchor by an angle that grows toward the tip
+(smoothstep), lag the phase toward the tip, add a decaying rebound at each reversal, and composite the warped region
+(alpha from a control map sampled at the source uv) over a clean plate whose hole is filled by mirroring the
+background row by row. 50-110 px of tip travel at 1080p reads as weight; the silhouette stays crisp and nothing behind
+it smears. Prove it with `capture` and `sweep` and look at the silhouette on the sheet.
+
 ### Step 4: air and light
 
 ```
@@ -142,6 +152,11 @@ faint particles beat one loud one.
   correlates 0.979 with the depth map WE ships for its depthparallax preview) and writes `materials/depth.tex`:
   `wpforge add-effect my_scene picture depthparallax --texture depth=depth`. Look at the PNG before trusting it;
   the pointer response itself is not capture-provable, like other cursor reactions.
+- On a photo with a near subject against a far background (a figure in front of a wall), `depthparallax` can zoom
+  the whole frame and smear a band along the subject's silhouette, where the depth jumps. Check the capture sheet
+  at the silhouette. When it tears, use real layers (`cut --fill`, below) for the depth, or turn the depth map into
+  a normal map and use it only for lighting (a key light that moves, a specular sweep): that reads as 3D without
+  moving any pixel across a depth edge.
 - Real layer separation looks best. `wpforge cut my_scene crab --shapes @crab.json --fill` lifts an object onto its
   own layer in place and patches the hole from its surroundings (good on plain ground: sand, sky, wall, water). For a
   large subject over a busy background, paint the hole in an image tool and `add-image` the fixed picture. Then give

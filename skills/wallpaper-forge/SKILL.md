@@ -48,6 +48,11 @@ wpforge review <project>                       # level: draft | alive | showpiec
 Repeat mask + add-effect per element until `review` says `showpiece` AND the sheet looks right. Rules:
 - At least 3 different motions, 1 particle layer, 1 light. Start from recipe values; if a motion is the first thing you
   notice, halve its strength.
+- A large soft mass that hangs and swings (breasts, a belly, a heavy bag) is not a `shake` job: write a project-local
+  pendulum warp over a clean plate, `wpforge recipes hanging-mass-swing` says how. `review` counts each painted
+  channel of a local effect's mask as its own region.
+- `depthparallax` on a photo with a near subject against a far background can zoom the frame and smear the
+  silhouette: check the sheet there; cut layers or a normal map for lighting are the alternatives.
 - Masks stay off hard edges (faces, horizons), are feathered, and use a `gradient` with `"op":"mul"` so the attached end
   stays still (hair roots, cloth at the waist).
 - Flowing things (clouds, rivers, smoke) use `drift` with a flow map: `wpforge mask <project> sky --flow 180 --shapes ...`
@@ -57,10 +62,10 @@ Repeat mask + add-effect per element until `review` says `showpiece` AND the she
   `masks/body_left`); the `use` field of the mask report is the exact name.
 - Shell quoting eats JSON on Windows: write the shapes to a file and pass `--shapes @hair.json`.
 - `capture` sizes its window to the canvas (portrait pictures give a portrait window); leave `--width/--height` out.
-- `wpforge capabilities --brief` lists every command (syntax only — no worked examples by default);
-`wpforge capabilities <command>` one command's options and its example. Add `--examples` only when a worked
-call is actually needed: toy calls in default context anchor the next task at toy quality.
-Do not print the full `capabilities` unless you need all of it.
+- `wpforge capabilities` lists every command in one line each (no worked examples by default);
+  `wpforge capabilities <command>` one command's options and its example; `--full` every option of every command
+  (large: only when you need all of it). Add `--examples` only when a worked call is actually needed: toy calls in
+  default context anchor the next task at toy quality.
 - Wrong effect or value? `add-effect` prints the effect id; `wpforge layers <project>` lists them;
   `wpforge remove <project> picture --effect <id>`, then add it again.
 - Camera drift or mouse parallax (`scene-set camerashake=true ...`): first `wpforge set-layer <project> picture
@@ -83,6 +88,8 @@ wpforge add-image <project> sprite.png --name orb --x 800 --y 400      # things 
 wpforge add-script <project> orb origin cursor-follow --set smooth=2
 wpforge add-text <project> "12:34" --x 960 --y 120 --size 48 ; wpforge add-script <project> text text clock
 wpforge add-property <project> show_clock --label "Clock" --bind text.visible        # a checkbox for the user
+wpforge add-property <project> beat --type slider --min 1 --max 20 --value 6 --bind picture.effect<id>.<value>.seconds
+                                     # a script option on an effect value (add-script ... --effect <id>)
 ```
 Library: bob, sway, spin, cursor-follow, cursor-lean, drag, hover-grow, click-pop, click-target (+ counter = a score
 game), click-toggle, pulse, audio, night-only, clock, date, counter. Own logic: copy a library source, edit, pass the
@@ -122,10 +129,3 @@ override with `--profile`. Textures: `wpforge tex image|video|info`. Case studie
   was not proven (long runs, multi-monitor, cursor/audio reactions).
 - Puppet-warp bones (`.mdl`) are read, not written: rig those in the WE editor.
 - A forge defect: drop a defect lesson for it (bundle `field_report.py wallpaper-forge --title ...`, lands in the forge's `lesson-inbox/`), work around it, carry on.
-
-## Agent contract (all forges)
-
-- Every command accepts `--json` (JSON on stdout; errors are one JSON envelope on stdout, stderr stays empty, exit 2 = usage). `--version` exits 0.
-- ``wpforge.cmd <cmd>`` — `capabilities` is brief by default (full dump behind its flag); `doctor` and `plan "<task>"` exist on every forge.
-- MCP: opt-in MCP bridge `forge_mcp.py`: tools `plan` / `capabilities` / `doctor` / `run`, stdio, never auto-started.
-- Conformance: this repo's `test_agent_contract.py` runs in its suite/CI.

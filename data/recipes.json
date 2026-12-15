@@ -186,8 +186,8 @@
    "values": {},
    "mask": "none",
    "mask_advice": "Needs a depth map texture (near = bright): `wpforge depth <project>` writes `materials/depth.tex` (optional AI provider, `wpforge ai setup` once); without it paint a PNG and `wpforge tex image depth.png <project>/materials/depth.tex`. Then `--texture depth=depth`.",
-   "tune": "`scale` small (start with the default and halve it): too much tears edges.",
-   "why": "The stock route to depth without cutting layers; quality depends entirely on the depth map."
+   "tune": "`scale` small (start with the default and halve it): too much tears edges. On a photo with a near subject against a far background it can zoom the whole frame and smear a band along the subject's silhouette: check the capture sheet there, and when it tears use cut layers (`wpforge cut ... --fill`) or a depth-derived normal map used only for lighting instead.",
+   "why": "The stock route to depth without cutting layers; quality depends entirely on the depth map and on how hard the depth jumps at the subject's edge."
   }
  ],
  "particles": [
@@ -336,6 +336,18 @@
    "for": "a slow handheld sway of the whole scene",
    "command": "wpforge scene-set <project> camerashake=true camerashakeamplitude=0.2 camerashakespeed=1.0 camerashakeroughness=0.5",
    "why": "Moves every pixel, which also protects OLED panels; keep the amplitude low."
+  }
+ ],
+ "techniques": [
+  {
+   "id": "hanging-mass-swing",
+   "for": "a large soft mass that hangs and swings from one attachment: breasts, a belly, a heavy bag, a hanging lamp, a long braid (shake stays the route for small regions such as breathing)",
+   "effect": "project-local shader (a localeffects effect written for the project, not a stock effect)",
+   "mask": "a control map: the moving region painted in one channel, the anchor line (where the mass is attached) at its top edge",
+   "how": "Per pixel, rotate the source uv back about the anchor by an angle that grows with distance from it (smoothstep weight, 0 at the anchor, 1 at the tip); let the phase lag grow toward the tip so the tip follows the root; on each reversal add a small rebound overtone that decays and resets at the next reversal. Sample the control map at the source uv for alpha and composite the warped region over a clean plate: a copy of the picture with the region filled by mirroring the background row by row, so what the mass uncovers is background and the silhouette stays crisp.",
+   "tune": "tip travel 50-110 px at 1080p reads as weight; less looks like a twitch, more like rubber. Period 2-4 s; the overtone at about 2.5x the main frequency and under a fifth of its amplitude.",
+   "check": "capture and sweep: the silhouette stays sharp, nothing behind the mass smears, the uncovered strip shows plausible background; review counts each painted channel of the control map as a region.",
+   "why": "Shake and waterwaves push pixels along a flow or a wave, so a large mass either barely moves or drags the background with it; a rotation about the anchor over a clean plate moves the whole mass as one body. Built and rendered on Wallpaper Engine 2.8.52 (capture and a 40 s sweep clean, review showpiece)."
   }
  ],
  "measured": {
