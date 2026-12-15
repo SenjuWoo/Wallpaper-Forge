@@ -1,10 +1,13 @@
 # STATE - Wallpaper Forge
 
-- **Version**: 0.8.0 (source of truth `src/wpforge/__init__.py`); not yet tagged.
+- **Version**: 0.8.0 (source of truth `src/wpforge/__init__.py`); released as `v0.8.0`.
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
-- **Last known good**: `v0.7.3` @ f21da34 (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.7.3): CI run
-  48940539454 and release run 48941583265 green, alerts 0 / 0 / 0. Rollback `v0.7.2`.
+- **Last known good**: `v0.8.0` @ 4219b44 (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.8.0): CI run
+  49633916974 (six legs) and CodeQL 49633915048 green on that commit, alerts 0 / 0 / 0, release run 49634328758
+  green; the downloaded zip passes `sha256sum -c SHA256SUMS` and its 101 files match `MANIFEST.json` and a local
+  `git archive` rebuild by content. Installed on this PC with `Install.ps1` under Windows PowerShell 5.1 (exit 0),
+  `wpforge --version` 0.8.0, `wpforge doctor` ok, `skill_installed` 13 of 13 match. Rollback `v0.7.3`.
 - **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder.
 - **Gate**: `python -I tests/run_tests.py`, `wpforge verify --quick` (offline, about a second, no tests),
   `python -I tools/gen_docs.py --check`; full `wpforge verify` adds the tests and live renders of every template.
@@ -14,8 +17,8 @@
 - **Logs**: JSON on stdout; capture/sweep reports in `<project>/.wpforge/captures/<ts>/capture.json`; engine log `<Wallpaper Engine>/log.txt`.
 
 ## NEXT ACTION
-- Release 0.8.0 by `docs/RELEASE.md` once the independent verifier passes the diff (push, CI + CodeQL on the SHA, tag,
-  install, doctor `skill_installed.stale` empty). Then the open rows in `PLAN.md`.
+- WPF-10 in `PLAN.md`: full `wpforge verify` with live renders and one `capture --frames 1` on a quiet machine, to
+  prove 0.8.0's capture changes in the engine. Then the other open rows.
 
 ## Open limits
 - Full `wpforge verify` (live renders) was not run for 0.8.0; the capture retry and the `--frames 1` fix are proven
