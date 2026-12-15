@@ -94,6 +94,54 @@ def _mask_gray(project: Path, ref: str) -> tuple[int, int, bytes] | None:
     return None
 
 
+def _tex_rgba(path: Path) -> tuple[int, int, bytes, str] | None:
+    """Pixels of a project texture as RGBA (raw formats, or an embedded PNG), with its format; None when unreadable."""
+    import tempfile
+    from . import texdecode
+    try:
+        fmt = texdecode.header_file(path).get("format") or ""
+        with tempfile.TemporaryDirectory(prefix="wpforge-review-") as d:
+            r = texdecode.decode(path, Path(d) / "t")
+            out = Path(r.get("out") or "")
+            if r.get("kind") == "unknown" or out.suffix.lower() != ".png":
+                return None
+            w, h, rgba = tex.read_png(out)
+        return w, h, rgba, str(fmt)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+LIT = bytes(13) + b"\x01" * 243                # a channel value above 5% of full scale counts as painted
+
+
+def mask_channels(project: Path, e: dict) -> list[dict]:
+    """The painted regions of a (project-local) effect's mask textures: one per texture slot after the picture, and per
+    RGBA channel when the channels differ (a multi-region mask packs one region per channel). A channel counts when its
+    background (most common value) is black and more than 1% of it is painted: a normal map (neutral 128 / 255) or an
+    opaque alpha is a texture, not a region."""
+    out = []
+    for ps in e.get("passes", []) or []:
+        for slot, ref in enumerate(ps.get("textures") or []):
+            if slot == 0 or not ref:
+                continue
+            f = project / "materials" / f"{ref}.tex"
+            got = _tex_rgba(f) if f.is_file() else None
+            if not got:
+                continue
+            w, h, rgba, fmt = got
+            step = max(1, (w * h) // 65536)            # a sample of about 64k pixels per channel is plenty for a share
+            chans = [rgba[c::4][::step] for c in range(4)]
+            gray = fmt in ("R8", "RG88") or chans[0] == chans[1] == chans[2]
+            for c, name in ((0, "R"),) if gray else ((0, "R"), (1, "G"), (2, "B"), (3, "A")):
+                ch = chans[c]
+                if not ch or min(ch) == max(ch) or max(range(256), key=ch.count) > 12:
+                    continue
+                cov = ch.translate(LIT).count(1) / len(ch)
+                if cov > 0.01:
+                    out.append({"mask": ref, "slot": slot, "channel": name, "coverage": round(cov, 3)})
+    return out
+
+
 def region_motion(project: Path, scene: dict, capture: dict | None) -> list[dict]:
     """For every masked effect: how much of the mask's region actually changed in the capture. A mask that sits on the
     wrong thing, or an effect too weak to see, shows up here as a number instead of a hunch."""
@@ -162,6 +210,7 @@ def review(project: Path, assets: Path | None = None) -> dict:
 
     images, particles, texts, sounds, procedural = [], [], [], [], []
     regions, unmasked, light, costly, effect_count = [], [], [], [], 0
+    local = []                                    # (layer, effect) of project-local effects: their regions are counted below
     for o in objs:
         if o.get("particle"):
             particles.append(o)
@@ -183,6 +232,7 @@ def review(project: Path, assets: Path | None = None) -> dict:
                 try:
                     if A.read_json(project / e["file"]).get("group") == "localeffects":
                         procedural.append(name)
+                        local.append((o, e, name))
                         continue
                 except ValueError:
                     pass
@@ -197,6 +247,18 @@ def review(project: Path, assets: Path | None = None) -> dict:
                         costly.append(name)
                 except (ValueError, KeyError, FileNotFoundError, OSError):
                     pass
+
+    if images:
+        # on a picture, a project-local effect moves the regions its masks paint: one region per painted mask channel
+        # (a multi-region mask packs one region per RGBA channel), one region when its masks cannot be read
+        for o, e, name in local:
+            chans = mask_channels(project, e)
+            for c in chans:
+                regions.append({"layer": o.get("name"), "effect": name, "id": e.get("id"), "mask": c["mask"], "channel": c["channel"]})
+            if not chans:
+                has = any(t for ps in e.get("passes", []) or [] for t in (ps.get("textures") or [])[1:])
+                regions.append({"layer": o.get("name"), "effect": name, "id": e.get("id"),
+                                "mask": "unread or unpainted (counted once)" if has else "none (counted once)"})
 
     def covers(o: dict) -> bool:
         try:                              # size or scale may be wrapped by a script or a user binding: use the start value

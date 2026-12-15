@@ -536,7 +536,9 @@ def add_sound(project: Path, sound: Path, volume: float = 0.5, mode: str = "loop
 def add_user_property(project: Path, key: str, spec: dict, binds: list[str] | None = None) -> dict:
     """Add a setting people can change in Wallpaper Engine's panel and tie it to the scene. A bind is
     `<layer>.<property>` (visible, alpha, color, scale ...), `<layer>.effect<id>.<value>`, `<layer>.effect<id>` (the
-    effect on/off), `<layer>.script.<property>.<option>` (a script option) or `<layer>.particle.<override>`."""
+    effect on/off), `<layer>.script.<property>.<option>` (an option of a script on a layer property, or on the one
+    effect value of that name), `<layer>.effect<id>.<value>.<option>` (an option of a script on an effect value, as
+    `add-script --effect` writes it) or `<layer>.particle.<override>`."""
     if not P.NAME_RE.match(key):
         raise ValueError("property key: lower-case letters, digits and _ (starting with a letter)")
     pjp = project / "project.json"
@@ -557,6 +559,16 @@ def add_user_property(project: Path, key: str, spec: dict, binds: list[str] | No
         else:
             holder[k] = {"user": key, "value": default if not isinstance(cur, dict) else cur.get("value", default)}
 
+    def scripted_effect_values(obj: dict, value: str, eff: dict | None = None) -> list[tuple[dict, dict]]:
+        """(effect, scripted value) pairs on the layer whose constantshadervalues[value] carries a script."""
+        hits = []
+        for e in ([eff] if eff else obj.get("effects", [])):
+            for ps in e.get("passes", []):
+                v = (ps.get("constantshadervalues") or {}).get(value)
+                if isinstance(v, dict) and "script" in v:
+                    hits.append((e, v))
+        return hits
+
     for b in binds or []:
         parts = b.split(".")
         obj = find_layer(scene, parts[0])
@@ -565,6 +577,15 @@ def add_user_property(project: Path, key: str, spec: dict, binds: list[str] | No
             if not eff:
                 raise KeyError(f"{b}: no effect with that id on the layer")
             tie(eff, "visible", True)
+        elif len(parts) == 4 and parts[1].startswith("effect"):
+            eff = next((e for e in obj.get("effects", []) if str(e.get("id")) == parts[1][6:]), None)
+            if not eff:
+                raise KeyError(f"{b}: no effect with that id on the layer")
+            hits = scripted_effect_values(obj, parts[2], eff)
+            if not hits:
+                raise KeyError(f"{b}: effect {parts[1][6:]} value '{parts[2]}' has no script "
+                               f"(add-script <project> {parts[0]} {parts[2]} <script> --effect {parts[1][6:]} first)")
+            hits[0][1].setdefault("scriptproperties", {})[parts[3]] = {"user": key, "value": default}
         elif len(parts) == 3 and parts[1].startswith("effect"):
             eff = next((e for e in obj.get("effects", []) if str(e.get("id")) == parts[1][6:]), None)
             if not eff:
@@ -574,14 +595,23 @@ def add_user_property(project: Path, key: str, spec: dict, binds: list[str] | No
         elif len(parts) == 4 and parts[1] == "script":
             cur = obj.get(parts[2])
             if not (isinstance(cur, dict) and "script" in cur):
-                raise KeyError(f"{b}: layer property '{parts[2]}' has no script")
+                hits = scripted_effect_values(obj, parts[2])      # a script on an effect value of that name
+                if len(hits) > 1:
+                    ids = ", ".join(str(e.get("id")) for e, _ in hits)
+                    raise KeyError(f"{b}: effects {ids} each have a scripted value '{parts[2]}'; "
+                                   f"name one: {parts[0]}.effect<id>.{parts[2]}.{parts[3]}")
+                if not hits:
+                    raise KeyError(f"{b}: neither layer property '{parts[2]}' nor an effect value '{parts[2]}' has a script "
+                                   f"(forms: {parts[0]}.script.<property>.<option>, {parts[0]}.effect<id>.<value>.<option>)")
+                cur = hits[0][1]
             cur.setdefault("scriptproperties", {})[parts[3]] = {"user": key, "value": default}
         elif len(parts) == 3 and parts[1] == "particle":
             tie(obj.setdefault("instanceoverride", {"id": P.next_id(scene)}), parts[2], default)
         elif len(parts) == 2:
             tie(obj, parts[1], LAYER_PROPS.get(parts[1], default))
         else:
-            raise ValueError(f"bind '{b}': write <layer>.<property>, <layer>.effect<id>[.<value>], <layer>.script.<property>.<option> or <layer>.particle.<override>")
+            raise ValueError(f"bind '{b}': write <layer>.<property>, <layer>.effect<id>[.<value>[.<option>]], "
+                             "<layer>.script.<property>.<option> or <layer>.particle.<override>")
         done.append(b)
     P.write_json(pjp, pj)
     P.write_json(sp, scene)

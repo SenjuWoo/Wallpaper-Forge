@@ -224,6 +224,32 @@ class Scripts(unittest.TestCase):
             rev = R.review(proj, None)
             self.assertTrue({c["id"]: c["pass"] for c in rev["checks"]}["depth_or_interaction"])
 
+    def test_bind_reaches_a_script_option_on_an_effect_value(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            assets = fake_assets(d)
+            proj = new_project(d)
+            eid = S.add_effect(proj, assets, "picture", "wobble", {"strength": "0.2"})["id"]
+            S.add_script(proj, "picture", "strength", "pulse", {"seconds": 4}, effect_id=eid)
+            S.add_user_property(proj, "beat", {"type": "slider", "value": 6, "min": 1, "max": 20, "step": 1},
+                                [f"picture.effect{eid}.strength.seconds"])
+            csv = P.read_json(proj / "scene.json")["objects"][0]["effects"][0]["passes"][0]["constantshadervalues"]
+            self.assertEqual(csv["strength"]["scriptproperties"]["seconds"], {"user": "beat", "value": 6})
+            S.add_user_property(proj, "beat2", {"type": "slider", "value": 8, "min": 1, "max": 20, "step": 1},
+                                ["picture.script.strength.seconds"])          # the short form finds the one scripted value
+            csv = P.read_json(proj / "scene.json")["objects"][0]["effects"][0]["passes"][0]["constantshadervalues"]
+            self.assertEqual(csv["strength"]["scriptproperties"]["seconds"], {"user": "beat2", "value": 8})
+            self.assertIn("script", csv["strength"])
+            v = V.validate(proj, assets)
+            self.assertEqual((v["ok"], v["errors"]), (True, []))
+            with self.assertRaises(KeyError):
+                S.add_user_property(proj, "nope", {"type": "slider", "value": 1, "min": 0, "max": 2},
+                                    [f"picture.effect{eid}.speed.seconds"])          # no script on that value
+            with self.assertRaises(KeyError) as cm:
+                S.add_user_property(proj, "nope2", {"type": "slider", "value": 1, "min": 0, "max": 2},
+                                    ["picture.script.speed.seconds"])
+            self.assertIn("effect<id>", str(cm.exception))
+
 
 class GatesAndPackaging(unittest.TestCase):
     def test_scene_gate_asks_for_life_not_black(self):
@@ -286,6 +312,44 @@ class GatesAndPackaging(unittest.TestCase):
             self.assertEqual(moved[0]["moving_share"], 1.0)
             self.assertEqual(R.region_motion(proj, scene, None), [])
 
+    def test_review_counts_each_painted_channel_of_a_local_effect_mask(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            proj = new_project(d)
+            e = proj / "effects" / "swing"
+            (e / "materials" / "effects").mkdir(parents=True)
+            (proj / "shaders" / "effects").mkdir(parents=True)
+            P.write_json(proj / "effects" / "swing" / "effect.json", {
+                "name": "Swing", "group": "localeffects", "dependencies": ["shaders/effects/swing.frag", "shaders/effects/swing.vert"],
+                "passes": [{"material": "materials/effects/swing.json"}]})
+            P.write_json(proj / "materials" / "effects" / "swing.json", {"passes": [{"shader": "effects/swing", "blending": "normal"}]})
+            (proj / "shaders" / "effects" / "swing.frag").write_text(FRAG, encoding="utf-8")
+            (proj / "shaders" / "effects" / "swing.vert").write_text("void main() {}\n", encoding="utf-8")
+            w, h = 32, 16
+            px = bytearray(w * h * 4)
+            for y in range(h):
+                for x in range(w):
+                    i = (y * w + x) * 4
+                    px[i] = 255 if x < 8 else 0                      # region 1 in red
+                    px[i + 1] = 255 if 8 <= x < 16 else 0            # region 2 in green
+                    px[i + 2] = 255 if 16 <= x < 24 else 0           # region 3 in blue
+                    px[i + 3] = 255                                  # alpha uniform: not a region
+            (proj / "materials" / "masks").mkdir(parents=True, exist_ok=True)
+            (proj / "materials" / "masks" / "multi.tex").write_bytes(tex.image_tex(w, h, bytes(px))[0])
+            sc = P.read_json(proj / "scene.json")
+            sc["objects"][0]["effects"] = [{"file": "effects/swing/effect.json", "id": 50, "name": "", "visible": True,
+                                            "passes": [{"id": 51, "textures": [None, "masks/multi"]}]}]
+            P.write_json(proj / "scene.json", sc)
+            rev = R.review(proj, None)
+            self.assertNotEqual(rev["level"], "broken", rev)
+            got = [(r["effect"], r.get("channel")) for r in rev["facts"]["moving_regions"]]
+            self.assertEqual(got, [("swing", "R"), ("swing", "G"), ("swing", "B")])
+            self.assertTrue({c["id"]: c["pass"] for c in rev["checks"]}["several_motions"])
+            (proj / "materials" / "masks" / "multi.tex").write_bytes(b"not a texture")
+            regions = R.review(proj, None)["facts"]["moving_regions"]
+            self.assertEqual(len(regions), 1)                         # unreadable: counted once, said so
+            self.assertIn("unread", regions[0]["mask"])
+
     def test_capture_window_takes_the_canvas_shape(self):
         from wpforge import cli
         with tempfile.TemporaryDirectory() as d:
@@ -328,8 +392,16 @@ class GatesAndPackaging(unittest.TestCase):
 
     def test_recipes_point_at_real_things(self):
         rec = json.loads((ROOT / "data" / "recipes.json").read_text(encoding="utf-8"))
-        ids = [r["id"] for r in rec["effects"] + rec["particles"] + rec["looks"]]
+        ids = [r["id"] for r in rec["effects"] + rec["particles"] + rec["looks"] + rec["techniques"]]
         self.assertEqual(len(ids), len(set(ids)))
+        for r in rec["techniques"]:                 # written by hand per project: how to build it, never a stock effect id
+            self.assertTrue(r["for"] and r["how"] and r["why"], r["id"])
+        from wpforge import cli
+        import contextlib
+        import io
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            self.assertEqual(cli.main(["recipes", "hanging-mass-swing"]), 0)
+        self.assertIn("clean plate", json.loads(buf.getvalue())["recipe"]["how"])
         for r in rec["effects"]:
             self.assertTrue(r["for"] and r["effect"] and r["mask"] in ("required", "optional", "none", "flow") and r["mask_advice"], r["id"])
         scripts = {x["id"] for x in S.script_library()}
