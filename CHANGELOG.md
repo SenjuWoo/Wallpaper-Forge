@@ -1,9 +1,47 @@
 # Changelog
 
+## [0.8.0] - 2026-12-15
+
+Owner pass: two defects, a review miscount and a capture retry fixed; bounded listings and a stricter agent contract;
+three craft lessons folded into the docs and recipes.
+
+### Changed (CLI contract)
+- `capabilities` is one line per command by default (about 5 KB, was 35 KB); `--full` lists every option, `--brief`
+  is still accepted. The MCP bridge's `full=true` asks for `--full`.
+- `facts` without a query prints an index (id and a short line) and points at `facts <id or word>`; `--all` prints
+  every fact in full. `effects` lists name, group, cost and mask by default; `--full` adds value names and textures.
+- JSON goes out compact when stdout is a pipe and indented at a terminal.
+- Every usage error carries `fix` and `next`, the one command to run next (`wpforge capabilities <command>`).
+
+### Added
+- `doctor` reports installed agent-skill copies that differ from the checkout, by content hash of every file
+  (`skill_installed`, with a warning that names `Install.ps1`), and settings (`WE_INSTALL_PATH`, `WPFORGE_LOCK_TOOL`,
+  `WPFORGE_AI_ROOT`, `UABS_ROOT`) that point at a missing path. Both are warnings, never a failed forge.
+- `capture` and `sweep` grab once more when the frames come back blank, or frozen on a project that should move
+  (effects, particles, scripts, a `PERIOD` shader, or a last capture that moved); the report says why (`retried`).
+- `add-property --bind <layer>.effect<id>.<value>.<option>` ties a user setting to an option of a script on an effect
+  value (as `add-script --effect` writes it); `<layer>.script.<value>.<option>` finds a single scripted effect value
+  of that name too.
+- `recipes hanging-mass-swing`: a technique for a large soft mass that swings from one attachment (project-local
+  pendulum warp over a clean plate); recipes have a `techniques` section for project-local shaders.
+- `CLAUDE.md` (points at `AGENTS.md`), `docs/RELEASE.md` (the one release path); tests for the listing byte ceiling,
+  the usage-error envelope on the real process, `--help` never starting an action, the installer's dry run under
+  Windows PowerShell 5.1, every documented file being in the release archive, and no local account name in tracked text.
+
+### Fixed
+- `capture --frames 1` crashed with `TypeError` (`None >= float`) instead of reporting the gate's "needs >= 2 frames".
+- `review` counted a project-local effect on a picture as no moving region: each painted channel of its mask textures
+  is now a region (normal maps and opaque alpha are not), and one region when the masks cannot be read.
+- `depthparallax` recipe and playbook: on photos with a near subject it can zoom the frame and smear the silhouette;
+  the alternatives are named.
+- The hidden-form case study teaches the current five-block timecode strip (fifths, finer phase block, 18,000-frame
+  limit) and names the old four-block layout.
+- Docs: `verify --quick` does not run the tests (AGENTS said it did); the stamped agent-contract block with a false
+  "brief by default" claim is gone from `AGENTS.md` and the skill; STATE, PLAN and QUALITY carry current truth only.
+
 ## [0.7.3] - 2026-12-11
 
-- `--json` accepted on every command; `capabilities`/`plan` covered by `tests/test_agent_contract.py`; opt-in MCP bridge (`forge_mcp.py`).
-AI-first contract: --json accepted on every command, capabilities and plan on every forge, an opt-in stdio MCP bridge (python forge_mcp.py: plan, capabilities, doctor, run), and an agent-contract test in the suite.
+- AI-first contract: `--json` accepted on every command, `capabilities` and `plan` covered by `tests/test_agent_contract.py`, an opt-in stdio MCP bridge (`python forge_mcp.py`: plan, capabilities, doctor, run).
 
 ## [0.7.2] - 2026-12-11
 - Finished-wallpaper write-ups moved from `docs/lessons/` to `docs/case-studies/` (routes and facts point there).
