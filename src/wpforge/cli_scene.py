@@ -84,8 +84,12 @@ def register(add, emit, project_of) -> None:
                          "combos": sorted({c["combo"] for ps in info["passes"] for c in ps["combos"]}), "passes": len(info["passes"]),
                          "recipes": uses, "measured_in_workshop_scenes": stats,
                          "next": f"wpforge add-effect <project> <layer> {a.name} --mask masks/<name> --set key=value"})
-        return emit({"command": "effects", "effects": A.effect_catalog(assets),
-                     "note": "`wpforge effects <name>` shows values with defaults and ranges; `wpforge recipes` says which effect brings which part of a picture to life"})
+        rows = A.effect_catalog(assets)
+        if not a.full:                    # the full catalog passes 10 KB: the short row is enough to pick one
+            rows = [{k: r[k] for k in ("name", "group", "cost", "mask", "error") if k in r} for r in rows]
+        return emit({"command": "effects", "effects": rows,
+                     "note": "`wpforge effects <name>` shows values with defaults and ranges; `--full` adds every effect's value "
+                             "names and textures; `wpforge recipes` says which effect brings which part of a picture to life"})
 
     def cmd_particles(a) -> int:
         assets, err = _assets(emit, "particles")
@@ -99,17 +103,20 @@ def register(add, emit, project_of) -> None:
 
     def cmd_recipes(a) -> int:
         rec = recipes()
+        every = rec["effects"] + rec["particles"] + rec["looks"] + rec.get("interactions", []) + rec.get("techniques", [])
         if a.id:
-            hit = [r for r in rec["effects"] + rec["particles"] + rec["looks"] + rec.get("interactions", []) if r["id"] == a.id]
+            hit = [r for r in every if r["id"] == a.id]
             if not hit:
-                return emit({"command": "recipes", "error": f"no recipe '{a.id}'", "ids": [r["id"] for r in rec["effects"] + rec["particles"] + rec["looks"] + rec.get("interactions", [])]}, EXIT_FAIL)
+                return emit({"command": "recipes", "error": f"no recipe '{a.id}'", "ids": [r["id"] for r in every]}, EXIT_FAIL)
             return emit({"command": "recipes", "recipe": hit[0]})
         return emit({"command": "recipes", "how_to_read": rec["how_to_read"],
                      "effects": [{"id": r["id"], "for": r["for"], "effect": r["effect"]} for r in rec["effects"]],
                      "particles": [{"id": r["id"], "for": r["for"], "preset": r["preset"]} for r in rec["particles"]],
                      "looks": [{"id": r["id"], "for": r["for"]} for r in rec["looks"]],
                      "interactions": [{"id": r["id"], "for": r["for"]} for r in rec.get("interactions", [])],
-                     "note": "`wpforge recipes <id>` shows values, mask advice and the reason; recipe ids work in add-effect and add-particles"})
+                     "techniques": [{"id": r["id"], "for": r["for"]} for r in rec.get("techniques", [])],
+                     "note": "`wpforge recipes <id>` shows values, mask advice and the reason; effect and particle ids work in "
+                             "add-effect and add-particles; a technique is a project-local shader you write (its recipe says how)"})
 
     # ------------------------------------------------------------ layers
     def cmd_layers(a) -> int:
@@ -400,6 +407,7 @@ def register(add, emit, project_of) -> None:
     sp = add("effects", guard("effects", cmd_effects), "List the stock effects of the installed Wallpaper Engine, or one effect's values, mask and textures",
              'wpforge effects waterwaves')
     sp.add_argument("name", nargs="?", help="effect name, e.g. waterwaves")
+    sp.add_argument("--full", action="store_true", help="every effect with its value names, passes and textures (large; default: name, group, cost, mask)")
     sp = add("particles", guard("particles", cmd_particles), "List the stock particle presets, or one preset's numbers",
              'wpforge particles fog1')
     sp.add_argument("name", nargs="?", help="preset id, e.g. fog1")
@@ -485,7 +493,7 @@ def register(add, emit, project_of) -> None:
     sp.add_argument("--max", type=float, default=1.0, help="slider maximum")
     sp.add_argument("--step", type=above(0), default=0.01, help="slider step")
     sp.add_argument("--option", action="append", metavar="label=value", help="combo entry; repeatable")
-    sp.add_argument("--bind", action="append", metavar="TARGET", help="<layer>.<property> | <layer>.effect<id>[.<value>] | <layer>.script.<property>.<option> | <layer>.particle.<override>; repeatable")
+    sp.add_argument("--bind", action="append", metavar="TARGET", help="<layer>.<property> | <layer>.effect<id>[.<value>] | <layer>.script.<property>.<option> | <layer>.effect<id>.<value>.<option> (a script option on an effect value) | <layer>.particle.<override>; repeatable")
     sp = add("mask", guard("mask", cmd_mask), "Make an effect mask from shapes (0..1 coordinates of the layer image) or from a PNG; writes an overlay to look at",
              'wpforge mask lake_dusk water --shapes @water.json')
     sp.add_argument("project", help="project folder or name")

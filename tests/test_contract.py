@@ -57,7 +57,23 @@ class Usage(unittest.TestCase):
         code, r = run_cli("zzzzzz")
         self.assertEqual(code, 2)
         self.assertNotIn("commands", r)              # a pointer to the list, never the list itself
-        self.assertIn("capabilities --brief", r["next"])
+        self.assertEqual(r["next"], "wpforge capabilities")
+        self.assertTrue(r["fix"])
+        code, r = run_cli("captur", "x")
+        self.assertEqual(r["next"], "wpforge capabilities capture")       # names the subcommand, not the whole listing
+
+    def test_usage_error_envelope_on_the_real_process(self):
+        """--json usage error: one JSON object on stdout, stderr empty, exit 2, with error, fix and next."""
+        for argv in (("validate", "--json"), ("capture", "--frames", "x", "p", "--json"), ("bogus", "--json"), ("--json",),
+                     ("facts", "--nope", "--json"), ("tex", "image", "missing.png", "--json")):
+            r = launch(*argv)
+            self.assertEqual(r.returncode, 2, (argv, r.stdout[-300:]))
+            self.assertEqual(r.stderr, b"", argv)
+            out = json.loads(r.stdout.decode("utf-8"))
+            for k in ("error", "fix", "next"):
+                self.assertTrue(out.get(k), (argv, k, out))
+            self.assertTrue(out["next"].startswith("wpforge capabilities"), out["next"])
+            self.assertNotIn("\n", r.stdout.decode("utf-8").strip())     # compact when stdout is a pipe
 
     def test_missing_project_is_a_usage_error_that_says_where_it_looked(self):
         code, r = run_cli("validate", "no-such-project-anywhere")
@@ -65,10 +81,13 @@ class Usage(unittest.TestCase):
         self.assertTrue(r["tried"])
         self.assertIn("fix", r)
 
-    def test_capabilities_brief_and_single_command(self):
-        full = json.dumps(run_cli("capabilities")[1])
-        brief = json.dumps(run_cli("capabilities", "--brief")[1])
-        self.assertLess(len(brief) * 3, len(full))
+    def test_capabilities_brief_by_default_and_single_command(self):
+        full = run_cli("capabilities", "--full")[1]
+        brief = run_cli("capabilities")[1]
+        self.assertEqual(brief, run_cli("capabilities", "--brief")[1])      # --brief stays accepted: same listing
+        self.assertTrue(all(c["args"] for c in full["commands"] if c["command"] == "capture"))
+        self.assertTrue(all("args" not in c for c in brief["commands"]))
+        self.assertLess(len(json.dumps(brief)) * 3, len(json.dumps(full)))
         code, one = run_cli("capabilities", "capture")
         self.assertEqual(code, 0)
         self.assertEqual([c["command"] for c in one["commands"]], ["capture"])
@@ -151,7 +170,7 @@ class Readers(unittest.TestCase):
             self.assertEqual((code, r["ok"]), (1, False))
         code, r = run_cli()
         self.assertEqual(code, 2)
-        self.assertIn("capabilities --brief", r["next"])
+        self.assertEqual(r["next"], "wpforge capabilities")
         for n in (0, 3, 8, 20, 60):
             self.assertEqual(tex.info(b"TEXV0005\x00TEXI0001\x00"[:n] if n < 18 else b"TEXV0005\x00TEXI0001\x00" + b"\x01" * (n - 18))["kind"], "unknown")
 
@@ -478,6 +497,150 @@ class Regressions07(unittest.TestCase):
         from wpforge import capture as C
         for line in (r"- This bundle: Z:\B\U", r"- This bundle (<bundle> below): Z:\B\U"):
             self.assertEqual(C.BUNDLE_LINE.search("x\n" + line + "\n").group(1), r"Z:\B\U")
+
+
+class AgentSurface(unittest.TestCase):
+    CEILING = 8 * 1024
+
+    def raw(self, *argv) -> bytes:
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            cli.main(list(argv))
+        return buf.getvalue().encode("utf-8")
+
+    def test_default_listings_stay_under_the_byte_ceiling(self):
+        # listings and catalogs; `plan` is a task answer (steps, the route's facts in full, rubric), not a listing
+        listings = [("capabilities",), ("doctor",), ("facts",), ("templates",), ("recipes",), ("scripts",),
+                    ("verify", "--quick"), ("ai", "status")]
+        if we.find_install():
+            listings += [("effects",), ("particles",)]
+        for argv in listings:
+            n = len(self.raw(*argv))
+            self.assertLess(n, self.CEILING, f"{' '.join(argv)}: {n} bytes by default")
+        self.assertGreater(len(self.raw("capabilities", "--full")), self.CEILING)        # everything is still one flag away
+        self.assertGreater(len(self.raw("facts", "--all")), self.CEILING)
+        _, idx = run_cli("facts")
+        self.assertTrue(idx["index"] and all(len(r["fact"]) <= 80 for r in idx["index"]))
+        _, one = run_cli("facts", idx["index"][0]["id"])
+        self.assertTrue(one["facts"][0]["source"])
+
+    def test_help_and_version_never_start_an_action(self):
+        from unittest import mock
+        from wpforge import capture as Cm
+        parser = cli.build_parser()
+        sub = next(a for a in parser._actions if getattr(a, "choices", None) and "capture" in a.choices)
+        with mock.patch.object(Cm, "capture", side_effect=AssertionError("an action started")):
+            for name in sub.choices:
+                code, out = run_cli(name, "--help")
+                self.assertEqual(code, 0, name)
+                self.assertIn("usage:", out, name)
+            code, out = run_cli("--version")
+            self.assertEqual(code, 0)
+        self.assertNotRegex((ROOT / "src" / "wpforge" / "cli.py").read_text(encoding="utf-8"), r"\binput\(")
+
+    def test_doctor_reports_installed_skill_drift_by_content(self):
+        from wpforge import verify
+        with tempfile.TemporaryDirectory() as d:
+            same, other, empty = (Path(d) / n for n in ("same", "other", "empty"))
+            import shutil
+            shutil.copytree(ROOT / "skills" / "wallpaper-forge", same / "wallpaper-forge")
+            shutil.copytree(ROOT / "skills" / "wallpaper-forge", other / "wallpaper-forge")
+            (other / "wallpaper-forge" / "SKILL.md").write_bytes(b"old text")
+            empty.mkdir()
+            got = {Path(s["path"]).parent.name: s for s in verify.skill_drift([same, other, empty])}
+            self.assertEqual(got["same"]["state"], "match")
+            self.assertEqual((got["other"]["state"], got["other"]["files"]), ("differs", ["SKILL.md"]))
+            self.assertEqual(got["empty"]["state"], "missing")
+            from unittest import mock
+            with mock.patch.dict(os.environ, {"WPFORGE_AI_ROOT": str(Path(d) / "gone")}):
+                self.assertEqual([s["setting"] for s in verify.missing_settings()], ["WPFORGE_AI_ROOT"])
+                with mock.patch.object(verify, "skill_targets", return_value=[other]):
+                    _, doc = run_cli("doctor")
+            areas = [w["area"] for w in doc["warnings"]]
+            self.assertIn("agent skill", areas)
+            self.assertIn("setting", areas)
+            self.assertEqual([f["area"] for f in doc["failures"] if f["area"] in ("agent skill", "setting")], [])
+
+    @unittest.skipUnless(sys.platform == "win32" and __import__("shutil").which("powershell.exe"), "Windows PowerShell 5.1")
+    def test_documented_installer_dry_run_under_windows_powershell(self):
+        env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}   # a pwsh 7 parent's modules break 5.1
+        r = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "Install.ps1"), "-DryRun"],
+                           capture_output=True, text=True, errors="replace", timeout=120, env=env, stdin=subprocess.DEVNULL)
+        self.assertEqual(r.returncode, 0, r.stdout[-600:] + r.stderr[-600:])
+        self.assertIn("Dry run: nothing will be changed.", r.stdout)
+        self.assertEqual(r.stderr.strip(), "")
+
+
+def _frame(luma: int, changed: float | None, png: str = "f.png") -> dict:
+    """One frame as the capture helper reports it (64 x 36 grid, 128 x 72 max grid, 100 pixels)."""
+    hist = [0] * 256
+    hist[luma] = 100
+    s = {"w": 10, "h": 10, "zero": 100 if luma == 0 else 0, "pixels": 100, "mean_luma": float(luma), "hist": hist,
+         "grid": [float(luma)] * (64 * 36), "gridmax": [luma] * (128 * 72)}
+    if changed is not None:
+        s.update(changed_share=changed, changed=[changed] * (64 * 36))
+    return {"t_ms": 0, "png": png, "stats": s}
+
+
+class Regressions08(unittest.TestCase):
+    """Defects and gaps closed in 0.8.0; each test failed (or could not run) on 0.7.3."""
+
+    def setUp(self):
+        from test_scene import new_project
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = Path(self.tmp.name)
+        self.proj = new_project(self.d)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def capture(self, grabs: list[dict], **over):
+        """_capture_report with the engine helper stubbed: each call returns the next grab."""
+        from types import SimpleNamespace
+        from unittest import mock
+        from wpforge import capture as C
+        a = SimpleNamespace(**{**dict(frames=4, interval=10, wait=0, width=64, height=36, keep_open=False, title=None, profile=None,
+                                      preview=False, no_gate=False, still_camera=False, out=str(self.d / "out")), **over})
+        calls = []
+
+        def fake(*args, **kw):
+            calls.append(kw)
+            return {"ok": True, "frames": grabs[min(len(calls), len(grabs)) - 1], "seconds": 1.0}
+        buf = io.StringIO()
+        with mock.patch.object(C, "capture", fake), redirect_stdout(buf):
+            code = cli._capture_report(a, None, self.proj, self.d / "out", "capture")
+        return code, json.loads(buf.getvalue()), len(calls)
+
+    def test_one_frame_capture_reports_the_gate_instead_of_crashing(self):
+        from wpforge import oled
+        m = oled.metrics([_frame(120, None)])
+        self.assertIsNone(m["motion_coverage"])
+        self.assertIn("sheet.jpg", cli._look_hint(m, "capture", False))
+        code, r, _ = self.capture([[_frame(120, None)]], frames=1)
+        self.assertEqual(code, 1, r)
+        self.assertNotIn("report", r)                                   # not "this is a forge defect"
+        self.assertIn("frames", [c["id"] for c in r["gate"]["checks"] if not c["pass"]])
+
+    def test_blank_or_frozen_frames_are_grabbed_once_more(self):
+        moving = [_frame(120, None), _frame(130, 0.5), _frame(120, 0.5)]
+        blank = [_frame(0, None), _frame(0, 0.0), _frame(0, 0.0)]
+        code, r, calls = self.capture([blank, moving])
+        self.assertEqual((calls, r["retried"]["reason"].split(":")[0]), (2, "blank"), r)
+        self.assertIn("ok", r["retried"]["second"])
+        self.assertFalse(r["metrics"]["blank"])
+        code, r, calls = self.capture([blank, blank])
+        self.assertEqual(calls, 2)                                      # once more, never a loop
+        self.assertIn("blank", r["retried"]["second"])
+        frozen = [_frame(120, None), _frame(120, 0.0), _frame(120, 0.0)]
+        code, r, calls = self.capture([frozen, moving])                 # a bare picture may stay still: no retry
+        self.assertEqual(calls, 1)
+        self.assertNotIn("retried", r)
+        from wpforge import scene as S
+        S.add_script(self.proj, "picture", "origin", "bob")             # now it should move
+        code, r, calls = self.capture([frozen, moving])
+        self.assertEqual((calls, r["retried"]["reason"].split(":")[0]), (2, "frozen"), r)
+        code, r, calls = self.capture([blank, moving], keep_open=True)
+        self.assertEqual(calls, 1)                                      # the kept window is never doubled
 
 
 if __name__ == "__main__":

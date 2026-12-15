@@ -3,7 +3,7 @@
 Generated from the live parser by `python tools/gen_docs.py`; do not edit by hand.
 
 Every command prints one JSON object on stdout; stderr stays empty. Exit codes: `0` ok, `1` check failed, `2` usage, `3` environment (WE missing).
-A usage error is JSON too: `error`, the command's `usage` and a working `example`.
+A usage error is JSON too (exit 2, stderr empty): `error`, `fix`, `next` (the command to run next), the command's `usage` and a working `example`.
 
 ## `wpforge doctor`
 
@@ -15,12 +15,13 @@ Example: `wpforge doctor`
 
 List commands and options (generated from this parser)
 
-Example: `wpforge capabilities --brief`
+Example: `wpforge capabilities capture`
 
 | Argument | Required | Description |
 |---|---|---|
 | `name` | no | one command: its options and an example |
-| `--brief` | no | one line per command (a quarter of the full listing) |
+| `--full` | no | every command with all its options (large; the default is one line per command) |
+| `--brief` | no | one line per command: the default, accepted for older callers |
 | `--examples` | no | add one working call per command (off by default: listings carry syntax, not worked examples) |
 
 ## `wpforge verify`
@@ -53,7 +54,8 @@ Example: `wpforge facts scenescript`
 
 | Argument | Required | Description |
 |---|---|---|
-| `query` | no | substring to filter by id or text |
+| `query` | no | substring to filter by id or text (without it: an index of ids and short lines) |
+| `--all` | no | every fact in full (large) |
 
 ## `wpforge templates`
 
@@ -265,6 +267,7 @@ Example: `wpforge effects waterwaves`
 | Argument | Required | Description |
 |---|---|---|
 | `name` | no | effect name, e.g. waterwaves |
+| `--full` | no | every effect with its value names, passes and textures (large; default: name, group, cost, mask) |
 
 ## `wpforge particles`
 
@@ -426,7 +429,7 @@ Example: `wpforge add-property lake_dusk show_clock --label "Clock" --bind text.
 | `--max` | no | slider maximum |
 | `--step` | no | slider step |
 | `--option` | no | combo entry; repeatable |
-| `--bind` | no | <layer>.<property> | <layer>.effect<id>[.<value>] | <layer>.script.<property>.<option> | <layer>.particle.<override>; repeatable |
+| `--bind` | no | <layer>.<property> | <layer>.effect<id>[.<value>] | <layer>.script.<property>.<option> | <layer>.effect<id>.<value>.<option> (a script option on an effect value) | <layer>.particle.<override>; repeatable |
 
 ## `wpforge mask`
 

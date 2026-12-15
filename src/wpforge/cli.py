@@ -23,7 +23,18 @@ def emit(obj: dict, code: int = EXIT_OK) -> int:
     obj.setdefault("forge", "wallpaper-forge")
     obj.setdefault("version", __version__)
     obj.setdefault("ok", code == EXIT_OK)
-    print(json.dumps(obj, indent=2, ensure_ascii=False))
+    if code == EXIT_USAGE:                        # every usage error carries a fix and the one command to run next
+        cmd = str(obj.get("command") or "").split(" ")[0]
+        if cmd in EXAMPLES:
+            obj.setdefault("fix", f"call it as its usage says, e.g. {EXAMPLES[cmd]}")
+        obj.setdefault("fix", "see the command's options")
+        obj.setdefault("next", f"wpforge capabilities {cmd}" if cmd in EXAMPLES else "wpforge capabilities")
+    try:
+        tty = sys.stdout.isatty()
+    except (AttributeError, ValueError):
+        tty = False
+    # indented for a person at a terminal, compact for a pipe (agents, scripts): same JSON, a third fewer bytes
+    print(json.dumps(obj, indent=2, ensure_ascii=False) if tty else json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
     return code
 
 
@@ -99,19 +110,32 @@ def cmd_doctor(a) -> int:
                          "fix": "install it from Steam, or set WE_INSTALL_PATH to its folder (the one holding wallpaper64.exe)"})
     if not tools["capture_available"]:
         failures.append({"area": "toolchain", "what": "capture unavailable (needs Windows PowerShell)", "fix": "run capture, sweep, grid and cut on Windows"})
+    warnings = []
+    copies = verify.skill_drift()
+    stale = [s for s in copies if s["state"] != "match"]
+    skills = {"copies": len(copies), "match": len(copies) - len(stale), "stale": stale}
+    if stale:
+        warnings.append({"area": "agent skill", "what": f"{len(stale)} of {len(copies)} installed skill copies differ from this "
+                                                         "checkout by content (skill_installed.stale)",
+                         "fix": f"run .\\Install.ps1 in {FORGE_ROOT} (copies the skill, keeps one backup)"})
+    for s in verify.missing_settings():
+        warnings.append({"area": "setting", "what": f"{s['setting']} names a path that does not exist: {s['path']}",
+                         "fix": f"correct or clear {s['setting']}"})
     code = EXIT_OK if not failures else (EXIT_ENV if forge["python_ok"] and not payload else EXIT_FAIL)
     return emit({"command": "doctor", "forge_health": forge, "engine": engine, "tools": tools, "failures": failures,
+                 "skill_installed": skills, "warnings": warnings,
                  "next": "wpforge verify --quick checks the recipes against this engine version"}, code)
 
 
 def cmd_capabilities(a) -> int:
     parser = build_parser()
     cmds = []
+    brief = not (a.full or a.name)                 # brief by default; one command or --full carries the options
     for act in parser._subparsers._group_actions:  # generated from the live parser, never a hand list
         for name, sp in act.choices.items():
             if a.name and name != a.name:
                 continue
-            if a.brief:
+            if brief:
                 entry = {"command": name, "help": sp.description}
                 if getattr(a, "examples", False):
                     entry["example"] = EXAMPLES.get(name)
@@ -134,8 +158,9 @@ def cmd_capabilities(a) -> int:
     if not a.name:
         out.update(templates=[t["id"] for t in T.list_templates()],
                    exit_codes={"0": "ok", "1": "check failed", "2": "usage", "3": "environment (WE missing)"})
-    if a.brief:
-        out["next"] = "wpforge capabilities <command> lists one command's options and an example; --examples adds one working call per command"
+    if brief:
+        out["next"] = ("wpforge capabilities <command> lists one command's options and an example; --full lists every "
+                       "command's options; --examples adds one working call per command")
     return emit(out)
 
 
@@ -177,6 +202,10 @@ def cmd_facts(a) -> int:
     if a.query:
         q = a.query.lower()
         facts = [f for f in facts if q in f["id"].lower() or q in f["fact"].lower()]
+    elif not a.all:                                # an index by default: the whole set is over 20 KB
+        index = [{"id": f["id"], "fact": f["fact"] if len(f["fact"]) <= 80 else f["fact"][:77].rstrip() + "..."} for f in facts]
+        return emit({"command": "facts", "verified_against": d["verified_against"], "index": index,
+                     "next": "wpforge facts <id or word> prints the matching facts in full with their source; --all prints every fact"})
     return emit({"command": "facts", "verified_against": d["verified_against"], "facts": facts})
 
 
@@ -310,16 +339,76 @@ def _window_size(proj: Path, width: int | None, height: int | None) -> tuple[int
     return max(2, int(round(cw * k / 2)) * 2), max(2, int(round(ch * k / 2)) * 2), None
 
 
+def _look_hint(m: dict, command: str, still_camera: bool) -> str:
+    """What to open before judging; a capture where every cell moved points at camera shake or parallax. A one-frame
+    capture has no motion measure (`motion_coverage` None) and gets the plain hint."""
+    look = "open sheet.jpg (all frames) and motion.jpg (where pixels moved) before judging"
+    if (m.get("motion_coverage") or 0) >= 0.97 and not still_camera and command == "capture":
+        look += "; everything moved (camera shake or parallax?): add --still-camera to see the regions"
+    return look
+
+
+def _expects_motion(proj: Path, home: Path) -> bool:
+    """The project should move: its last capture moved, a shader has a PERIOD, or the scene carries effects, particles or
+    scripts. A still picture with nothing on it is allowed to render identical frames."""
+    try:
+        last = json.loads((home / ".wpforge" / "last-capture.json").read_text(encoding="utf-8")).get("metrics") or {}
+        if (last.get("motion_mean") or 0) > 0 or (last.get("motion_coverage") or 0) > 0:
+            return True
+    except (OSError, ValueError, AttributeError):
+        pass
+    for f in proj.glob("shaders/**/*.frag"):
+        try:
+            if re.search(r"#define\s+PERIOD\b", f.read_text(encoding="utf-8", errors="replace")):
+                return True
+        except OSError:
+            pass
+    try:
+        objs = P.read_json(proj / "scene.json").get("objects") or []
+    except (OSError, ValueError):
+        return False
+    return any(o.get("effects") or o.get("particle") or "script" in json.dumps(o) for o in objs if isinstance(o, dict))
+
+
+def _suspect_frames(m: dict, proj: Path, home: Path) -> str | None:
+    """Why a frame set looks like a failed render (blank, or frozen where motion is expected), else None."""
+    if m.get("blank"):
+        return "blank: every frame is black"
+    frozen = (m.get("frames") or 0) >= 2 and not m.get("motion_mean") and not (m.get("changed_share") or 0) \
+        and not (m.get("motion_coverage") or 0)
+    if frozen and _expects_motion(proj, home):
+        return "frozen: every frame identical on a project that should move"
+    return None
+
+
 def _capture_report(a, inst, proj: Path, out: Path, command: str, gate_skip: tuple = (), profile_of: Path | None = None,
                     note: str | None = None) -> int:
     a.width, a.height, size_note = _window_size(proj, a.width, a.height)
-    r = C.capture(inst, proj, out, frames=a.frames, interval_ms=a.interval, wait_ms=a.wait, width=a.width, height=a.height,
-                  close=not a.keep_open, title=getattr(a, "title", None))
+
+    def grab() -> dict:
+        return C.capture(inst, proj, out, frames=a.frames, interval_ms=a.interval, wait_ms=a.wait, width=a.width, height=a.height,
+                         close=not a.keep_open, title=getattr(a, "title", None))
+    r = grab()
+    retried = None
+    if r.get("ok") and r.get("frames") and not a.keep_open:
+        # a render under load can come back blank or frozen: grab once more, never loop (--keep-open: the first window
+        # stays, so no second one is opened beside it)
+        why = _suspect_frames(oled.metrics(r["frames"]), proj, profile_of or proj)
+        if why:
+            first = r
+            r = grab()
+            again = _suspect_frames(oled.metrics(r["frames"]), proj, profile_of or proj) if r.get("ok") and r.get("frames") else "second grab failed"
+            retried = {"reason": why, "first_seconds": first.get("seconds"),
+                       "second": again or "ok: the second grab rendered and moved"}
+            if not (r.get("ok") and r.get("frames")):
+                r = first                                  # keep the evidence that exists
     report = {"command": command, "project": str(proj), "out": str(out), "capture_ok": r.get("ok"), "error": r.get("error"),
               "window": r.get("window"), "sheet": r.get("sheet"), "motion_map": r.get("motion_map"),
               "shader_errors": r.get("shader_errors", []), "log": r.get("log", []), "we_started": r.get("we_started"),
               "window_closed": r.get("closed"), "window_size": [a.width, a.height], "focus": r.get("focus"),
               "lock": r.get("lock"), "seconds": r.get("seconds")}
+    if retried:
+        report["retried"] = retried
     if r.get("gpu"):
         report["gpu"] = r["gpu"]
     if r.get("picture_error"):
@@ -347,9 +436,7 @@ def _capture_report(a, inst, proj: Path, out: Path, command: str, gate_skip: tup
         if command == "capture-still-camera":      # the reference range was measured with moving cameras: not comparable here
             g["notes"] = [n for n in g.get("notes", []) if "Workshop scenes" not in n]
         report.update(frames=[f["png"] for f in r["frames"]], metrics=m, gate=g, oled_gate=g)
-        report["look"] = "open sheet.jpg (all frames) and motion.jpg (where pixels moved) before judging"
-        if m.get("motion_coverage", 0) >= 0.97 and not getattr(a, "still_camera", False) and command == "capture":
-            report["look"] += "; everything moved (camera shake or parallax?): add --still-camera to see the regions"
+        report["look"] = _look_hint(m, command, getattr(a, "still_camera", False))
         if not getattr(a, "no_gate", False) and not g["pass"]:
             code = EXIT_FAIL
         # never replace a good preview with a blank or failing render
@@ -685,9 +772,10 @@ def build_parser() -> argparse.ArgumentParser:
     add("doctor", cmd_doctor, "Check forge health, WE discovery and capture tooling separately",
              'wpforge doctor')
     sp = add("capabilities", cmd_capabilities, "List commands and options (generated from this parser)",
-             'wpforge capabilities --brief')
+             'wpforge capabilities capture')
     sp.add_argument("name", nargs="?", help="one command: its options and an example")
-    sp.add_argument("--brief", action="store_true", help="one line per command (a quarter of the full listing)")
+    sp.add_argument("--full", action="store_true", help="every command with all its options (large; the default is one line per command)")
+    sp.add_argument("--brief", action="store_true", help="one line per command: the default, accepted for older callers")
     sp.add_argument("--examples", action="store_true", help="add one working call per command (off by default: listings carry syntax, not worked examples)")
     sp = add("verify", cmd_verify, "Run every check and end with a `failures` list: the forge itself, or one project",
              "wpforge verify --quick")
@@ -699,7 +787,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("task", help="the request in plain words")
     sp = add("facts", cmd_facts, "Query verified Wallpaper Engine facts (with provenance)",
              'wpforge facts scenescript')
-    sp.add_argument("query", nargs="?", help="substring to filter by id or text")
+    sp.add_argument("query", nargs="?", help="substring to filter by id or text (without it: an index of ids and short lines)")
+    sp.add_argument("--all", action="store_true", help="every fact in full (large)")
     add("templates", cmd_templates, "List project templates",
              'wpforge templates')
     sp = add("template-check", cmd_template_check, "Check templates: shader lint and property/material-key consistency",
@@ -813,12 +902,19 @@ def _utf8_streams() -> None:
 
 
 def _usage_report(argv: list[str], e: CliError) -> dict:
+    """The usage-error envelope: `error`, `fix` and `next` (the one command to run next, naming a subcommand)."""
     words = [w for w in argv if not w.startswith("-")]
     cmd = words[0] if words else None
     if cmd not in EXAMPLES:
-        return {"command": cmd, "error": f"unknown command '{cmd}'" if cmd else str(e), **_nearest(cmd or "", list(EXAMPLES)),
-                "next": "wpforge capabilities --brief lists every command; wpforge plan \"<request>\" picks the route"}
-    return {"command": cmd, "error": str(e), **e.extra, "example": EXAMPLES[cmd], "help": f"wpforge capabilities {cmd}"}
+        near = _nearest(cmd or "", list(EXAMPLES))
+        guess = (near.get("did_you_mean") or [None])[0]
+        return {"command": cmd, "error": f"unknown command '{cmd}'" if cmd else str(e), **near,
+                "fix": f"did you mean `wpforge {guess}`?" if guess else "pick a command from `wpforge capabilities` (one line each)",
+                "next": f"wpforge capabilities {guess}" if guess else "wpforge capabilities"}
+    rep = {"command": cmd, "error": str(e), **e.extra, "example": EXAMPLES[cmd], "help": f"wpforge capabilities {cmd}"}
+    rep.setdefault("fix", f"call it as its usage says, e.g. {EXAMPLES[cmd]}")
+    rep.setdefault("next", f"wpforge capabilities {cmd}")
+    return rep
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -833,17 +929,20 @@ def main(argv: list[str] | None = None) -> int:
         return emit(_usage_report(argv, e), EXIT_USAGE)
     if not getattr(a, "fn", None):
         return emit({"command": "", "error": "no command given", "usage": "wpforge <command> [options]",
-                     "next": "wpforge capabilities --brief lists every command; wpforge plan \"<request>\" picks the route; "
-                             "wpforge --help prints the same list as text"}, EXIT_USAGE)
+                     "fix": "name a command; wpforge plan \"<request>\" picks the route for a task",
+                     "next": "wpforge capabilities"}, EXIT_USAGE)
     try:
         return a.fn(a)
     except CliError as e:
         rep = {"command": a.cmd, "error": str(e), **e.extra}
         if e.code == EXIT_USAGE:
             rep.setdefault("example", EXAMPLES.get(a.cmd))
+            rep.setdefault("fix", f"call it as its usage says, e.g. {EXAMPLES.get(a.cmd)}")
+            rep.setdefault("next", f"wpforge capabilities {a.cmd}")
         return emit(rep, e.code)
     except FileNotFoundError as e:                # a path the caller gave does not exist
-        return emit({"command": a.cmd, "error": describe(e), "example": EXAMPLES.get(a.cmd)}, EXIT_USAGE)
+        return emit({"command": a.cmd, "error": describe(e), "example": EXAMPLES.get(a.cmd),
+                     "fix": "give a path that exists", "next": f"wpforge capabilities {a.cmd}"}, EXIT_USAGE)
     except Exception as e:  # last resort: still JSON, and enough to find the line without a rerun
         import traceback
         tb = traceback.extract_tb(e.__traceback__)[-1]

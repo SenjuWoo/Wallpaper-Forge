@@ -67,7 +67,10 @@ def payload_failures() -> list[dict]:
                 if fid not in facts:
                     out.append(_fail("payload", "data/routes.json", f"route {r.get('id')} names unknown fact {fid}"))
         rec = data["recipes.json"]
-        ids = [r.get("id") for k in ("effects", "particles", "looks", "interactions") for r in rec.get(k, [])]
+        ids = [r.get("id") for k in ("effects", "particles", "looks", "interactions", "techniques") for r in rec.get(k, [])]
+        for r in rec.get("techniques", []):
+            if not all(r.get(k) for k in ("id", "for", "how", "why")):
+                out.append(_fail("payload", "data/recipes.json", f"technique {r.get('id')!r} needs id, for, how and why"))
         for dup in sorted({i for i in ids if ids.count(i) > 1}):
             out.append(_fail("payload", "data/recipes.json", f"recipe id {dup} is used twice"))
     try:
@@ -139,6 +142,58 @@ def payload_failures() -> list[dict]:
     except (OSError, ValueError, KeyError) as e:
         out.append(_fail("payload", "data/ai-providers.json", e))
     return out
+
+
+SKILL = "wallpaper-forge"
+
+
+def skill_targets() -> list[Path]:
+    """The agent skill folders Install.ps1 copies the skill into: the ones that exist on this PC."""
+    import os
+    home = Path.home()
+    roots = [home / ".claude" / "skills", home / ".agents" / "skills"]
+    la = os.environ.get("LOCALAPPDATA")
+    if la:
+        roots.append(Path(la) / "hermes" / "skills")
+        prof = Path(la) / "hermes" / "profiles"
+        if prof.is_dir():
+            roots += sorted(p / "skills" for p in prof.iterdir() if p.is_dir())
+    return [r for r in roots if r.is_dir()]
+
+
+def _tree_hashes(root: Path) -> dict[str, str]:
+    import hashlib
+    return {f.relative_to(root).as_posix(): hashlib.sha256(f.read_bytes()).hexdigest()
+            for f in sorted(root.rglob("*")) if f.is_file()}
+
+
+def skill_drift(targets: list[Path] | None = None) -> list[dict]:
+    """Each installed copy of the agent skill against the source, by content hash of every file (never a version stamp):
+    `match`, `differs` (names the files) or `missing` (the agent folder exists, the skill copy does not)."""
+    src = ROOT / "skills" / SKILL
+    if not src.is_dir():
+        return []
+    want = _tree_hashes(src)
+    out = []
+    for t in skill_targets() if targets is None else targets:
+        dst = t / SKILL
+        if not dst.is_dir():
+            out.append({"path": str(dst), "state": "missing"})
+            continue
+        have = _tree_hashes(dst)
+        diff = sorted(k for k in set(want) | set(have) if want.get(k) != have.get(k))
+        out.append({"path": str(dst), "state": "differs" if diff else "match", **({"files": diff[:5]} if diff else {})})
+    return out
+
+
+# configured locations: an environment variable that names a path which is gone is a warning, never a red forge
+PATH_SETTINGS = ("WE_INSTALL_PATH", "WPFORGE_LOCK_TOOL", "WPFORGE_AI_ROOT", "UABS_ROOT")
+
+
+def missing_settings() -> list[dict]:
+    import os
+    return [{"setting": k, "path": os.environ[k]} for k in PATH_SETTINGS
+            if os.environ.get(k, "").strip() and not Path(os.environ[k].strip()).exists()]
 
 
 def version_failures() -> list[dict]:

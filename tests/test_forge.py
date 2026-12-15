@@ -3,6 +3,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -239,7 +240,7 @@ class PackageAndCli(unittest.TestCase):
             self.assertIn(code, (2, 3))  # 3 only on a machine without WE
 
     def test_capabilities_generated(self):
-        c, r = run_cli("capabilities")
+        c, r = run_cli("capabilities", "--full")
         self.assertEqual(c, 0)
         names = {x["command"] for x in r["commands"]}
         self.assertTrue({"doctor", "plan", "new", "validate", "capture", "sweep", "package", "bump", "facts"} <= names)
@@ -334,6 +335,62 @@ class Docs(unittest.TestCase):
         for f in ROOT.rglob("*"):
             if f.is_file() and f.suffix in {".md", ".json", ".py", ".yml", ".ps1", ".cmd", ".frag", ".toml"}                     and not {".git", "__pycache__", "tests", "lesson-inbox", "dist", ".wpforge"} & set(f.parts):
                 self.assertIsNone(bad.search(f.read_text(encoding="utf-8", errors="replace")), str(f))
+
+    def test_tracked_text_names_no_local_account(self):
+        # public text names only the public handle: never this PC's account name or home folder
+        files = _tracked()
+        if files is None:
+            self.skipTest("not a git checkout")
+        names = {n for n in (os.environ.get("USERNAME"), os.environ.get("USER"), Path.home().name) if n and len(n) >= 3}
+        names -= {"runner", "root", "user", "admin", "SenjuWoo"}
+        pats = [re.compile(rf"(?<![A-Za-z0-9]){re.escape(n)}(?![A-Za-z0-9])", re.I) for n in names]
+        pats.append(re.compile(re.escape(str(Path.home())), re.I))
+        for rel in files:
+            f = ROOT / rel
+            if f.suffix.lower() in {".jpg", ".png"} or not f.is_file():
+                continue
+            text = f.read_text(encoding="utf-8", errors="replace")
+            for p in pats:
+                self.assertIsNone(p.search(text), f"{rel}: {p.pattern}")
+
+    def test_every_file_the_docs_name_ships_in_the_release_archive(self):
+        # release.yml builds the zip with `git archive`: a tracked file without export-ignore is in it
+        files = _tracked()
+        if files is None:
+            self.skipTest("not a git checkout")
+        self.assertIn("git archive", (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
+        tracked = set(files)
+        dirs = {p.rsplit("/", 1)[0] for p in tracked if "/" in p} | {p.split("/")[0] for p in tracked}
+        tops = {p.split("/")[0] for p in tracked if "/" in p}
+        names: dict[str, str] = {}
+        for doc in ("AGENTS.md", "CLAUDE.md", "README.md", "CONTRIBUTING.md", "STATE.md", "docs/RELEASE.md",
+                    "skills/wallpaper-forge/SKILL.md"):
+            for tok in re.findall(r"`([^`\s]+)`", (ROOT / doc).read_text(encoding="utf-8")):
+                tok = tok.strip(".,;:()").removeprefix("./").removeprefix(".\\").replace("\\", "/")
+                if "<" in tok or "*" in tok or tok.startswith(("http", "-", "~", "%")):
+                    continue
+                first = tok.split("/")[0]
+                if "/" in tok and first in tops:
+                    names[tok.rstrip("/")] = doc
+                elif "/" not in tok and re.fullmatch(r"[A-Za-z0-9_.\-]+\.(md|ps1|cmd|toml|py)", tok):
+                    names[tok] = doc
+        self.assertGreater(len(names), 10)
+        bases = {p.rsplit("/", 1)[-1] for p in tracked}
+        for name, doc in sorted(names.items()):
+            ok = name in tracked or name in dirs or ("/" not in name and name in bases)
+            self.assertTrue(ok, f"{doc} names {name}, which is not tracked (so not in the release zip)")
+        attrs = subprocess.run(["git", "check-attr", "export-ignore", "--", *sorted(tracked)], cwd=ROOT, capture_output=True,
+                               text=True, errors="replace").stdout
+        self.assertNotIn("export-ignore: set", attrs)
+
+
+def _tracked() -> list[str] | None:
+    import shutil
+    if not (ROOT / ".git").exists() or not shutil.which("git"):
+        return None
+    r = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True)
+    return [p for p in r.stdout.decode("utf-8").split("\0") if p] if r.returncode == 0 else None
+
 
 class AiProviders(unittest.TestCase):
     """Offline side of the optional AI providers: the pins are complete and a

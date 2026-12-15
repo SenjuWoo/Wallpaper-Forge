@@ -5,12 +5,13 @@ from __future__ import annotations
 
 def render() -> str:
     from .verify import _cli
-    _, caps = _cli("capabilities", "--examples")
+    _, caps = _cli("capabilities", "--full", "--examples")
     lines = ["# Command reference", "",
              "Generated from the live parser by `python tools/gen_docs.py`; do not edit by hand.", "",
              "Every command prints one JSON object on stdout; stderr stays empty. Exit codes: " +
              ", ".join(f"`{k}` {v}" for k, v in caps["exit_codes"].items()) + ".",
-             "A usage error is JSON too: `error`, the command's `usage` and a working `example`.", ""]
+             "A usage error is JSON too (exit 2, stderr empty): `error`, `fix`, `next` (the command to run next), "
+             "the command's `usage` and a working `example`.", ""]
     for c in caps["commands"]:
         lines += [f"## `wpforge {c['command']}`", "", c["help"] or "", ""]
         if c.get("example"):
