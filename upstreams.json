@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "owner": "wallpaper-forge",
+  "upstreams": [
+    {
+      "id": "onnxruntime",
+      "kind": "pypi",
+      "source": "onnxruntime",
+      "tested": "1.32.0",
+      "adopt": "data/ai-providers.json",
+      "note": "Optional AI provider venv pin; the transitive constraints list in the same file is updated with it."
+    },
+    {
+      "id": "numpy",
+      "kind": "pypi",
+      "source": "numpy",
+      "tested": "2.5.5",
+      "adopt": "data/ai-providers.json"
+    },
+    {
+      "id": "pillow",
+      "kind": "pypi",
+      "source": "pillow",
+      "tested": "13.0.0",
+      "adopt": "data/ai-providers.json"
+    },
+    {
+      "id": "rembg",
+      "kind": "pypi",
+      "source": "rembg",
+      "tested": "2.0.89",
+      "adopt": "data/ai-providers.json"
+    },
+    {
+      "id": "depth-anything-v2-small-onnx",
+      "kind": "manual",
+      "source": "https://huggingface.co/onnx-community/depth-anything-v2-small",
+      "tested": "4472b7362082ad9968fee890ca0f1e5aca36b93d",
+      "adopt": "data/ai-providers.json",
+      "note": "Model file pinned by Hugging Face commit and SHA-256 in the url and sha256 fields."
+    },
+    {
+      "id": "rembg-isnet-weights",
+      "kind": "manual",
+      "source": "https://github.com/danielgatis/rembg/releases/tag/v0.0.0",
+      "tested": "v0.0.0",
+      "adopt": "data/ai-providers.json",
+      "note": "isnet-general-use and isnet-anime weights served from the rembg v0.0.0 release asset area, SHA-256 pinned."
+    },
+    {
+      "id": "wallpaper-engine",
+      "kind": "manual",
+      "source": "Wallpaper Engine",
+      "tested": "2.8.52",
+      "adopt": "AGENTS.md",
+      "note": "Facts in data/we-facts.json were verified against this build; wpforge verify re-checks them on the installed engine."
+    }
+  ]
+}
