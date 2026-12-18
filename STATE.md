@@ -1,14 +1,15 @@
 # STATE - Wallpaper Forge
 
-- **Version**: 0.8.3 (source of truth `src/wpforge/__init__.py`); released as `v0.8.2`, `v0.8.3` pending.
+- **Version**: 0.8.3 (source of truth `src/wpforge/__init__.py`); released as `v0.8.3`.
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
-- **Last known good**: `v0.8.2` @ 89c8971 (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.8.2;
-  agent guidance only: the AGENTS.md learning-loop rule and the skill's lesson routing): CI run 50405485299 (six
-  legs) and CodeQL 50405483665 green on that commit, alerts 0 / 0 / 0, release run 50406674714 green; the downloaded
-  zip, `MANIFEST.json` and `RECEIPT.json` pass `sha256sum -c SHA256SUMS` and the zipped skill equals the source.
-  Installed on this PC with `Install.ps1` under Windows PowerShell 5.1 (exit 0), `wpforge --version` 0.8.2,
-  `wpforge doctor` ok, `skill_installed` 14 of 14 match. Rollback `v0.8.1`.
+- **Last known good**: `v0.8.3` @ 0d01802 (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.8.3;
+  rembg 2.0.93 -> 2.0.94 in the AI provider pins, constraints from the new freeze): CI run 50412168672 (six legs)
+  and CodeQL 50412168177 green on that commit, alerts 0 / 0 / 0, release run 50412372465 green; the downloaded zip,
+  `MANIFEST.json` and `RECEIPT.json` pass `sha256sum -c SHA256SUMS` and the zipped skills equal the source.
+  Installed on this PC with `Install.ps1` under Windows PowerShell 5.1 (exit 0), `wpforge --version` 0.8.3,
+  `wpforge doctor` ok, `skill_installed` 14 of 14 match; the live provider venv re-ran `ai setup` (probe rembg
+  2.0.94; packages rembg no longer needs stay installed there, unused). Rollback `v0.8.2`.
 - **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder.
 - **Gate**: `python -I tests/run_tests.py`, `wpforge verify --quick` (offline, about a second, no tests),
   `python -I tools/gen_docs.py --check`; full `wpforge verify` adds the tests and live renders of every template.
