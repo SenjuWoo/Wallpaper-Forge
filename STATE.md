@@ -1,6 +1,6 @@
 # STATE - Wallpaper Forge
 
-- **Version**: 0.8.0 (source of truth `src/wpforge/__init__.py`); released as `v0.8.0`.
+- **Version**: 0.8.1 (source of truth `src/wpforge/__init__.py`); released as `v0.8.1`.
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
 - **Last known good**: `v0.8.0` @ 4219b44 (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.8.0): CI run

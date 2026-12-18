@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.1] - 2026-12-17
+
+Dependency update for the optional AI providers.
+
+- `data/ai-providers.json`: rembg 2.0.89 -> 2.0.93 (grayscale, palette and 16-bit input handling, Python 3.14
+  support, CLI fixes). Its requirements stay within the pinned set (pillow 13.0.0, Python 3.12+), so the
+  `constraints` list is unchanged. Proven by `wpforge ai setup` into a fresh venv (the install matches the
+  constraints exactly), and `segment` and `depth` on the repository's own images: the mattes are byte-identical to
+  rembg 2.0.89's.
+- `upstreams.json` declares the forge's external dependencies for the update watch.
+
 ## [0.8.0] - 2026-12-15
 
 Owner pass: two defects, a review miscount and a capture retry fixed; bounded listings and a stricter agent contract;
