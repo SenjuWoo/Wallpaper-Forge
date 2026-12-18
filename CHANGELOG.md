@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.3] - 2026-12-18
+
+Dependency update for the optional AI providers.
+
+- `data/ai-providers.json`: rembg 2.0.93 -> 2.0.94. rembg now downloads with the standard library and no longer
+  needs pooch, requests, scikit-image or jsonschema (it uses fastjsonschema), so the provider venv drops 16
+  transitive packages; the `constraints` list is the pip freeze of the new set (11 packages, fastjsonschema 2.22.3
+  added). The model layout under `U2NET_HOME` (`models/<name>/<name>.onnx`) is unchanged, so the pinned ISNet files
+  are found offline. Proven by `wpforge ai setup` into a fresh venv (the install equals `pip` + `constraints`, nothing
+  extra) and `segment` (general and anime) and `depth` on the repository's own images: every output is
+  byte-identical to rembg 2.0.93's.
+- The pin test checks each package is pinned once instead of a minimum constraint count.
+
 ## [0.8.2] - 2026-12-18
 
 Agent guidance only; no forge code changed.
