@@ -3,11 +3,12 @@
 - **Version**: 0.8.1 (source of truth `src/wpforge/__init__.py`); released as `v0.8.1`.
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
-- **Last known good**: `v0.8.0` @ 4219b44 (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.8.0): CI run
-  49633916974 (six legs) and CodeQL 49633915048 green on that commit, alerts 0 / 0 / 0, release run 49634328758
-  green; the downloaded zip passes `sha256sum -c SHA256SUMS` and its 101 files match `MANIFEST.json` and a local
+- **Last known good**: `v0.8.1` @ 565e078 (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.8.1): CI run
+  50214975186 (six legs) and CodeQL 50214974611 green on that commit, alerts 0 / 0 / 0, release run 50215280837
+  green; the downloaded zip passes `sha256sum -c SHA256SUMS` and its 102 files match `MANIFEST.json` and a local
   `git archive` rebuild by content. Installed on this PC with `Install.ps1` under Windows PowerShell 5.1 (exit 0),
-  `wpforge --version` 0.8.0, `wpforge doctor` ok, `skill_installed` 13 of 13 match. Rollback `v0.7.3`.
+  `wpforge --version` 0.8.1, `wpforge doctor` ok, `skill_installed` 14 of 14 match; the AI provider venv on this PC
+  updated with `wpforge ai setup` (probe: rembg 2.0.93). Rollback `v0.8.0`.
 - **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder.
 - **Gate**: `python -I tests/run_tests.py`, `wpforge verify --quick` (offline, about a second, no tests),
   `python -I tools/gen_docs.py --check`; full `wpforge verify` adds the tests and live renders of every template.
