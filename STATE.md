@@ -3,12 +3,12 @@
 - **Version**: 0.8.2 (source of truth `src/wpforge/__init__.py`); released as `v0.8.2`.
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
-- **Last known good**: `v0.8.1` @ 565e078 (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.8.1): CI run
-  50214975186 (six legs) and CodeQL 50214974611 green on that commit, alerts 0 / 0 / 0, release run 50215280837
-  green; the downloaded zip passes `sha256sum -c SHA256SUMS` and its 102 files match `MANIFEST.json` and a local
-  `git archive` rebuild by content. Installed on this PC with `Install.ps1` under Windows PowerShell 5.1 (exit 0),
-  `wpforge --version` 0.8.1, `wpforge doctor` ok, `skill_installed` 14 of 14 match; the AI provider venv on this PC
-  updated with `wpforge ai setup` (probe: rembg 2.0.93). Rollback `v0.8.0`.
+- **Last known good**: `v0.8.2` @ 89c8971 (https://github.com/SenjuWoo/Wallpaper-Forge/releases/tag/v0.8.2;
+  agent guidance only: the AGENTS.md learning-loop rule and the skill's lesson routing): CI run 50405485299 (six
+  legs) and CodeQL 50405483665 green on that commit, alerts 0 / 0 / 0, release run 50406674714 green; the downloaded
+  zip, `MANIFEST.json` and `RECEIPT.json` pass `sha256sum -c SHA256SUMS` and the zipped skill equals the source.
+  Installed on this PC with `Install.ps1` under Windows PowerShell 5.1 (exit 0), `wpforge --version` 0.8.2,
+  `wpforge doctor` ok, `skill_installed` 14 of 14 match. Rollback `v0.8.1`.
 - **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder.
 - **Gate**: `python -I tests/run_tests.py`, `wpforge verify --quick` (offline, about a second, no tests),
   `python -I tools/gen_docs.py --check`; full `wpforge verify` adds the tests and live renders of every template.
