@@ -74,4 +74,9 @@ PowerShell runner, `we.py` discovery, `project.py` writers, `templates.py`, `sha
 list - empty means pass). For a template, capture or recipe change also a live `capture` / `sweep` of a project that
 uses it; look at the sheet. Release steps: `docs/RELEASE.md`.
 
-Read `lesson-inbox/` first if it exists: fold in what holds, then `lesson.py done <file>`.
+## Learning loop
+Read `lesson-inbox/` before working and take each lesson on its merits: reproduce a defect with a test and fix it,
+apply anything else that holds, close it with `lesson.py done <file> --into <where>` (or
+`--into "rejected: <reason>"`). Anything learned about another owner's tool, forge or skill that the next agent should
+not have to rediscover goes to that owner through the bundle's `lesson.py drop <owner>`; a defect is one case, not the
+scope.

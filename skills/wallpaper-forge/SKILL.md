@@ -128,4 +128,7 @@ override with `--profile`. Textures: `wpforge tex image|video|info`. Case studie
 - Report evidence separately: validate (structure), capture (compile + render + gate), review (parts present), what
   was not proven (long runs, multi-monitor, cursor/audio reactions).
 - Puppet-warp bones (`.mdl`) are read, not written: rig those in the WE editor.
-- A forge defect: drop a defect lesson for it (bundle `field_report.py wallpaper-forge --title ...`, lands in the forge's `lesson-inbox/`), work around it, carry on.
+- Anything learned about this forge, or another owner's tool, forge or skill, that the next agent should not have to
+  rediscover goes to its owner through the bundle's `lesson.py drop <owner> --title ...` (it lands in that owner's
+  `lesson-inbox/`); a forge defect is one case (`field_report.py wallpaper-forge --title ...`): report it, work
+  around it, carry on.

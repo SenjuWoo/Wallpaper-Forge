@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.8.2] - 2026-12-18
+
+Agent guidance only; no forge code changed.
+
+- `AGENTS.md` gains a learning-loop rule: read `lesson-inbox/` before working and take each lesson on its merits,
+  and hand anything learned about another owner's tool, forge or skill that the next agent should not have to
+  rediscover to that owner through the bundle's lesson tool.
+- The `wallpaper-forge` skill routes every such finding to its owner, not only forge defects.
+
 ## [0.8.1] - 2026-12-17
 
 Dependency update for the optional AI providers.
