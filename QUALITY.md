@@ -5,7 +5,7 @@ tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
 Version: 0.9.0
-Commit: PENDING
+Commit: 250ede393a56
 Date: 2026-12-22
 Assessor: the 0.9.0 session, Wallpaper Engine not launched and no model run: the test suite, `verify --quick`, `gen_docs --check`, a scene built from a picture through `package` in a scratch folder, 13 plain-language requests read through `plan`. Render-tier scores carry the 0.7.0 evidence (two full verifies with four live template renders, captures and sweeps looked at) and the 0.8.0 to 0.8.3 runs
 Verdict: usable-with-gaps
@@ -13,7 +13,7 @@ Bar: a forge where any agent builds, render-proves and packages a Wallpaper Engi
 
 | Dimension | Score | Evidence |
 |---|---|---|
-| Works as asked (every requested feature, end to end) | 4 | cmd: python -I tests/run_tests.py 115 OK at 5ed5d50, including the new bind form on an effect value, the local-effect region count, the one-frame capture and the blank/frozen retry with the engine helper stubbed; cmd: wpforge verify --quick failures []; run: review on a real project with a four-channel local effect moved from alive (1 region) to showpiece (7 regions), matching the reporter's optical-flow count of separate motions; gap: capture changes not proven in a live render this pass (PLAN WPF-10) |
+| Works as asked (every requested feature, end to end) | 4 | cmd: python -I tests/run_tests.py OK, including the new bind form on an effect value, the local-effect region count, the one-frame capture and the blank/frozen retry with the engine helper stubbed; cmd: wpforge verify --quick failures []; run: review on a real project with a four-channel local effect moved from alive (1 region) to showpiece (7 regions), matching the reporter's optical-flow count of separate motions; gap: capture changes not proven in a live render this pass (PLAN WPF-10) |
 | Output quality (look, feel, sound, craft against the bar) | 3 | seen: (0.7.0) oled-starfield and neon-geometry sheets pass the full OLED gate live; the 0.8.0 craft additions (hanging-mass swing, depthparallax caveat, five-block timecode) come from rendered field projects, not re-rendered here; image-scene quality on a cold run still proven only to alive |
 | Robustness (errors, edge cases, bad input, other mods/apps) | 4 | cmd: every usage error on the real process is one JSON object, stderr empty, exit 2, with error, fix and next (six argv shapes tested); `--help` of every command starts no action (tested); capture --frames 1 reports the gate instead of a TypeError; a blank or frozen grab is retried once, never looped, never with --keep-open; review reads unreadable masks as one region and says so |
 | Code and data health (structure, no dead or copied leftovers) | 4 | seen: one usage-error path in `emit`, skill drift and setting checks in `verify.py` beside the other doctor checks, techniques kept out of the stock-effect recipe list so the engine check stays exact; cmd: gen_docs --check exit 0; cmd: verify payload checks technique fields |
