@@ -181,17 +181,47 @@ def route_rubric(route: dict, routes: list) -> list | None:
     return [line for line in src.get("rubric") or [] if line.split(":", 1)[0] not in labels] + list(own or [])
 
 
+def plan_recipes(words: set) -> list[dict]:
+    """The recipes whose `match` words the request names, each with the command that uses it."""
+    use = {"effects": "wpforge add-effect <project> picture {} --mask masks/<name>",
+           "particles": "wpforge add-particles <project> {} --x <px> --y <px>"}
+    rec = _data("recipes.json")
+    return [{"id": r["id"], "for": r["for"], "use": use.get(kind, "wpforge recipes {}   (how to build it)").format(r["id"])}
+            for kind in ("effects", "particles", "techniques", "looks", "interactions") for r in rec[kind]
+            if words & set(r["match"])]
+
+
 def cmd_plan(a) -> int:
-    words = set(re.findall(r"[a-z0-9]+", a.task.lower()))
+    said = set(re.findall(r"[a-z0-9]+", a.task.lower()))
+    words = said | {w[:-1] for w in said if len(w) > 3 and w.endswith("s")}          # lanterns -> lantern
     routes = _data("routes.json")["routes"]
-    scored = sorted(((len(words & set(r["match"])), r) for r in routes), key=lambda x: -x[0])
-    best = scored[0][1] if scored[0][0] > 0 else routes[0]
+    fits = plan_recipes(words)
+    text = " ".join(re.findall(r"[a-z0-9]+", a.task.lower()))                         # "is black" is a fault, "black" a colour
+    hits = {r["id"]: sorted(w for w in r["match"] if (f" {w} " in f" {text} " if " " in w else w in words)) for r in routes}
+    # snow, hair, a lantern: things in a picture. They speak for the picture route even when nobody says "picture".
+    pictured = [f["id"] for f in fits if "wpforge recipes" not in f["use"] or f["id"] == "hanging-mass-swing"]
+    score = {k: len(v) + (len(pictured) if k == "image-scene" else 0) for k, v in hits.items()}
+    order = sorted(routes, key=lambda r: -score[r["id"]])
+    if a.route:
+        best = next((r for r in routes if r["id"] == a.route), None)
+        if not best:
+            raise CliError(f"no route '{a.route}'", EXIT_USAGE, routes=[r["id"] for r in routes],
+                           fix="pick one of `routes`, or leave --route out", next=f"wpforge plan \"{a.task}\"")
+    else:
+        best = order[0] if score[order[0]["id"]] else next(r for r in routes if r["id"] == "image-scene")
+    guess = not a.route and not score[best["id"]]
+    others = [r for r in order if r is not best and (score[r["id"]] or guess)]
     facts = {f["id"]: f for f in _data("we-facts.json")["facts"]}
-    return emit({"command": "plan", "task": a.task, "route": best["id"], "summary": best["summary"], "steps": best["steps"],
+    return emit({"command": "plan", "task": a.task, "route": best["id"], "matched": hits[best["id"]],
+                 **({"guess": "nothing in the request names a route, so this is the general one; `other_routes` has the rest"} if guess else {}),
+                 "summary": best["summary"], "steps": best["steps"],
+                 "recipes": fits if best["id"] in ("image-scene", "interactive-scene") else [],
                  "facts": [facts[i] for i in best["facts"] if i in facts], "avoid": best["avoid"],
                  "confirm_once": best.get("directions"), "motion_rubric": route_rubric(best, routes),
                  "oled_rules": _data("oled-rules.json")["design_rules"] if "oled" in words else None,
-                 "alternatives": [r["id"] for s, r in scored[1:] if s > 0],
+                 "alternatives": [r["id"] for r in others if score[r["id"]]],
+                 "other_routes": [{"route": r["id"], "matched": hits[r["id"]], "summary": r["summary"].split(". ")[0].rstrip(".") + ".",
+                                   "steps": f"wpforge plan \"{a.task}\" --route {r['id']}"} for r in others],
                  "playbook": str(FORGE_ROOT / "docs" / "PLAYBOOK.md"),
                  "read_first": "the playbook, once: what a strong scene is made of and how to build each part"})
 
@@ -785,6 +815,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("plan", cmd_plan, "Route a wallpaper request: steps, verified facts, what to avoid",
              'wpforge plan "make my picture of a lake at dusk come alive"')
     sp.add_argument("task", help="the request in plain words")
+    sp.add_argument("--route", help="print this route's steps instead of the best match (plan names them in other_routes)")
     sp = add("facts", cmd_facts, "Query verified Wallpaper Engine facts (with provenance)",
              'wpforge facts scenescript')
     sp.add_argument("query", nargs="?", help="substring to filter by id or text (without it: an index of ids and short lines)")

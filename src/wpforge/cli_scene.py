@@ -68,6 +68,18 @@ def register(add, emit, project_of) -> None:
                 return emit({"command": command, "error": describe(e)}, EXIT_FAIL)
         return run
 
+    def known(command, name, ids, project="<project>"):
+        """A recipe or stock name that does not exist is answered with the nearest ones, not with a path error."""
+        if name in ids:
+            return
+        import difflib
+        near = difflib.get_close_matches(name.lower(), ids, n=3, cutoff=0.5) or [i for i in ids if name.lower() in i][:3]
+        what, listing = ("effect", "effects") if command == "add-effect" else ("particle preset", "particles")
+        raise CliError(f"no recipe or stock {what} '{name}'", EXIT_USAGE, **({"did_you_mean": near} if near else {}),
+                       fix=f"use `{near[0]}`" if near else f"`wpforge recipes` lists the tuned ones, `wpforge {listing}` every stock one",
+                       next=f"wpforge recipes {near[0]}" if near and any(r["id"] == near[0] for r in recipes()[listing]) else
+                            f"wpforge {listing}" + (f" {near[0]}" if near else ""))
+
     # ------------------------------------------------------------ catalogs
     def cmd_effects(a) -> int:
         assets, err = _assets(emit, "effects")
@@ -138,6 +150,7 @@ def register(add, emit, project_of) -> None:
         if err is not None:
             return err
         rec = {r["id"]: r for r in recipes()["effects"]}
+        known("add-effect", a.effect, list(rec) + [e["name"] for e in A.effect_catalog(assets)])
         effect, values, combos, used = a.effect, {}, {}, None
         if effect in rec:
             used = rec[effect]
@@ -184,6 +197,7 @@ def register(add, emit, project_of) -> None:
         if err is not None:
             return err
         rec = {r["id"]: r for r in recipes()["particles"]}
+        known("add-particles", a.preset, list(rec) + [p["id"] for p in A.particle_presets(assets)])
         preset, ov, scale, used = a.preset, {}, a.scale, None
         if preset in rec:
             used = rec[preset]

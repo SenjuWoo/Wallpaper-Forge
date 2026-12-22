@@ -138,13 +138,23 @@ def mask_channels(project: Path, e: dict) -> list[dict]:
                     continue
                 cov = ch.translate(LIT).count(1) / len(ch)
                 if cov > 0.01:
-                    out.append({"mask": ref, "slot": slot, "channel": name, "coverage": round(cov, 3)})
+                    out.append({"mask": ref, "slot": slot, "channel": name, "coverage": round(cov, 3), "pixels": (w, h, rgba[c::4])})
     return out
+
+
+def is_local(project: Path, e: dict) -> bool:
+    """A project-local effect (the forge's or the author's own shader), as opposed to a stock effect copied in."""
+    f = project / str(e.get("file", ""))
+    try:
+        return f.is_file() and A.read_json(f).get("group") == "localeffects"
+    except ValueError:
+        return False
 
 
 def region_motion(project: Path, scene: dict, capture: dict | None) -> list[dict]:
     """For every masked effect: how much of the mask's region actually changed in the capture. A mask that sits on the
-    wrong thing, or an effect too weak to see, shows up here as a number instead of a hunch."""
+    wrong thing, or an effect too weak to see, shows up here as a number instead of a hunch. A project-local effect packs
+    a region per painted channel, so it gets one row per channel (`local`: the channel may steer light, not motion)."""
     m = (capture or {}).get("metrics") or {}
     grid, size = m.get("changed_grid"), m.get("grid_size")
     if not grid or not size:
@@ -161,26 +171,30 @@ def region_motion(project: Path, scene: dict, capture: dict | None) -> list[dict
         except (ValueError, TypeError, AttributeError, KeyError):
             continue
         for e in o.get("effects", []) or []:
-            ref = next((t for ps in e.get("passes", []) or [] for t in ps.get("textures") or [] if t and str(t).startswith("masks/")), None)
-            got = _mask_gray(project, ref) if ref else None
-            if not got:
-                continue
-            mw, mh, gray = got
-            wsum = moved = 0.0
-            for gy in range(gh):
-                for gx in range(gw):
-                    px, py = (gx + 0.5) / gw * cw, (gy + 0.5) / gh * ch           # cell centre, canvas pixels from the top-left
-                    u = ((px - ox) / sx + iw / 2) / iw
-                    v = ((py - (ch - oy)) / sy + ih / 2) / ih
-                    if not (0 <= u < 1 and 0 <= v < 1):
-                        continue
-                    a = gray[int(v * mh) * mw + int(u * mw)] / 255.0
-                    if a > 0.05:
-                        wsum += a
-                        moved += a * (1.0 if grid[gy * gw + gx] > 0.02 else 0.0)
-            if wsum >= 1.0:
-                out.append({"layer": o.get("name"), "effect": _effect_name(e.get("file", "")), "id": e.get("id"), "mask": ref,
-                            "moving_share": round(moved / wsum, 2), "cells": round(wsum)})
+            if is_local(project, e):
+                masks = [({"mask": c["mask"], "channel": c["channel"], "local": True}, c["pixels"]) for c in mask_channels(project, e)]
+            else:
+                ref = next((t for ps in e.get("passes", []) or [] for t in ps.get("textures") or [] if t and str(t).startswith("masks/")), None)
+                masks = [({"mask": ref}, _mask_gray(project, ref) if ref else None)]
+            for row, got in masks:
+                if not got:
+                    continue
+                mw, mh, gray = got
+                wsum = moved = 0.0
+                for gy in range(gh):
+                    for gx in range(gw):
+                        px, py = (gx + 0.5) / gw * cw, (gy + 0.5) / gh * ch       # cell centre, canvas pixels from the top-left
+                        u = ((px - ox) / sx + iw / 2) / iw
+                        v = ((py - (ch - oy)) / sy + ih / 2) / ih
+                        if not (0 <= u < 1 and 0 <= v < 1):
+                            continue
+                        a = gray[int(v * mh) * mw + int(u * mw)] / 255.0
+                        if a > 0.05:
+                            wsum += a
+                            moved += a * (1.0 if grid[gy * gw + gx] > 0.02 else 0.0)
+                if wsum >= 1.0:
+                    out.append({"layer": o.get("name"), "effect": _effect_name(e.get("file", "")), "id": e.get("id"), **row,
+                                "moving_share": round(moved / wsum, 2), "cells": round(wsum)})
     return out
 
 
@@ -228,14 +242,10 @@ def review(project: Path, assets: Path | None = None) -> dict:
                 continue
             effect_count += 1
             name = _effect_name(e.get("file", ""))
-            if (project / e.get("file", "")).is_file():
-                try:
-                    if A.read_json(project / e["file"]).get("group") == "localeffects":
-                        procedural.append(name)
-                        local.append((o, e, name))
-                        continue
-                except ValueError:
-                    pass
+            if is_local(project, e):
+                procedural.append(name)
+                local.append((o, e, name))
+                continue
             masked = _has_mask(e)
             if name in WARP or (masked and name not in LIGHT):
                 (regions if masked or name in WHOLE_OK else unmasked).append({"layer": o.get("name"), "effect": name})
@@ -292,7 +302,7 @@ def review(project: Path, assets: Path | None = None) -> dict:
           "one layer has to fill the canvas or the clear colour shows at the edges",
           f"wpforge add-image {q} <picture> --fit cover   (or raise the layer's scale)")
     n = len(regions)
-    check("motion", n >= 1, "nothing moves: it is a still picture",
+    check("motion", n >= 1, f"{n} moving region(s)" if n else "nothing moves: it is a still picture",
           f"wpforge grid {q}, name what could move (hair, cloth, water, leaves, lights), then wpforge recipes + wpforge mask + wpforge add-effect")
     check("several_motions", n >= 3, f"{n} moving region(s); scenes that read as alive move three or more things, each differently",
           f"add motions for other parts of the picture (wpforge recipes lists what fits what): {n} so far", "showpiece")
@@ -334,7 +344,8 @@ def review(project: Path, assets: Path | None = None) -> dict:
     check("memory", mb <= VRAM_BUDGET_MB, f"textures decode to about {mb:.0f} MB of video memory (keep under {VRAM_BUDGET_MB})",
           "shrink the largest pictures: " + ", ".join(f"{b['texture']} {b['size'][0]}x{b['size'][1]}" for b in biggest[:3]), "polish")
     check("cost", len(costly) <= 3, f"{len(costly)} expensive effect(s): {', '.join(costly) or 'none'}",
-          "drop or merge expensive effects (blur, godrays, depth parallax, fluid): each one is several full-screen passes", "polish")
+          "each expensive effect (blur, godrays, depth parallax, fluid) is several full-screen passes: compare the GPU change "
+          "`capture` reports with and without them, and keep the ones that earn it", "polish")
     max_particles = 0
     if assets:
         for o in particles:
@@ -365,9 +376,15 @@ def review(project: Path, assets: Path | None = None) -> dict:
         rm = region_motion(project, scene, regional)
         if rm:
             facts["mask_regions"] = rm
-            dead = [r for r in rm if r["moving_share"] < 0.25]
+            dead = [r for r in rm if r["moving_share"] < 0.25 and not r.get("local")]
+            still_channels = [r for r in rm if r["moving_share"] < 0.25 and r.get("local")]
+            if still_channels:
+                todo.append("painted channel(s) that barely moved: " + ", ".join(
+                    f"{r['effect']} (effect {r['id']}, {r['mask']} {r['channel']}) {r['moving_share']:.0%}" for r in still_channels) +
+                    ". Right for a channel that steers light, a clean plate or a click; for a motion, check the shader reads that "
+                    "channel and raise its amplitude")
             check("regions_move", not dead, "each masked effect should visibly move its region: " +
-                  ", ".join(f"{r['effect']} [{r['mask']}] {r['moving_share']:.0%}" for r in rm),
+                  ", ".join(f"{r['effect']} [{r['mask']}{' ' + r['channel'] if r.get('channel') else ''}] {r['moving_share']:.0%}" for r in rm),
                   "barely moving: " + ", ".join(f"{r['effect']} (effect {r['id']}, {r['mask']})" for r in dead) +
                   ". Open the mask overlay: is it on the right thing? If yes, raise the strength by a third "
                   "(remove --effect <id>, add-effect again with --set); effects that only change light (pulse, glitter) "

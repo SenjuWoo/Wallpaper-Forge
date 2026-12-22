@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}     # a release waits for the exact commit on main
 
 jobs:
   test:
@@ -21,8 +21,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
-        python: ["3.10", "3.14", "3.15"]     # oldest supported, current, newest
+        include:
+          - {os: windows-latest, python: "3.10"}     # oldest supported
+          - {os: windows-latest, python: "3.15"}     # newest
+          - {os: ubuntu-latest, python: "3.14"}      # what release.yml builds on
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

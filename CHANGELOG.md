@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.0] - 2026-12-22
+
+- `wpforge plan` reads more of the request. It lists the `recipes` the request names (rain, hair, lanterns, a clock ...)
+  with the command that uses each, says which words it `matched`, and says so when it had to guess. A request such as
+  "snow falling on a cabin" or "a dragon" goes to the picture route; it used to land on the shader route.
+- `plan` names the `other_routes` a request touches with the command that opens each: `plan "<request>" --route <id>`.
+- New `troubleshoot` route: "my wallpaper is black", "the hair is stuck", "it stutters" get steps that find the layer at
+  fault. The picture route also says what to do when there is no picture yet.
+- `review` measures every painted channel of a project-local effect against the capture. A channel that barely moved is
+  named in the to-do list; before, only the first mask texture's red channel was read.
+- A mistyped recipe, effect or particle preset is answered with the nearest names.
+- Three expensive effects is no longer written as a limit: the advice is to compare the GPU change `capture` reports.
+- The agent skill is half as long. What it repeated from `plan` and the playbook is gone; mask shape types and name rules
+  moved into the playbook.
+- Optional AI providers: rembg 2.0.94 -> 2.0.95 (keeps colour profiles, reads premultiplied grayscale). The matte path
+  the forge uses is unchanged and no other package moves.
+
 ## [0.8.3] - 2026-12-18
 
 Dependency update for the optional AI providers.

@@ -64,7 +64,7 @@ is, in the grid's 0..1 coordinates (x left to right, y top to bottom). A typical
 | eyes | tight ellipse per iris | `eye-life` |
 
 `wpforge recipes` lists every recipe with what it is for; `wpforge recipes <id>` gives values, mask advice and the
-reason. Aim for at least three different motions plus one light.
+reason. Three different motions plus one light is where a scene starts to read as alive; strong ones go well past it.
 
 ### Step 2: one mask per element
 
@@ -77,8 +77,14 @@ wpforge mask my_scene hair --shapes '[
 ]'
 ```
 
-It writes the mask and an overlay picture with the covered area tinted. **Open the overlay.** If the tint is on the
-face, the mask is wrong; fix the numbers and run it again (same name overwrites).
+It writes the mask and an overlay picture: what stays in colour is covered, grey is untouched, and the same 0..1 grid is
+drawn on it. **Open the overlay.** If the face is in colour, the mask is wrong; read the corrected numbers off the grid
+and run it again (same name overwrites).
+
+Shapes: `polygon` (`points`), `ellipse` (`cx`, `cy`, `rx`, `ry`, `rot`), `rect` and `gradient` (`x0`, `y0`, `x1`, `y1`);
+each takes `value`, `feather` and `op` (`add`, `sub`, `mul`). Windows shells eat the quotes of inline JSON: write the list
+to a file and pass `--shapes @hair.json`. Names are stored in lower case with underscores; the report's `use` field is the
+exact one.
 
 Mask craft:
 
@@ -201,8 +207,9 @@ thing or its effect is too weak to see. Fix, capture, look again.
 ## 5. Cost
 
 Every effect on a full-canvas layer is at least one full-screen pass; `blur`, `godrays` and `depthparallax` are
-several. Keep expensive effects to three or fewer, texture memory under about 300 MB (a 3840x2160 picture is 32 MB;
-ten of them is too many), particles in the low thousands. `review` reports all three. People run wallpapers all day
+several. Three of those is where `review` starts to ask; what they really cost on a card is the GPU change `capture`
+reports with and without them. Texture memory stays under about 300 MB (the official guide's figure; a 3840x2160 picture
+is 32 MB), particles in the low thousands unless a capture says more is fine. People run wallpapers all day
 next to games: light is a feature. `capture` reports GPU load from `nvidia-smi` (an idle sample before the window
 opens, then the mean, peak and change while it renders). The numbers are machine-wide: a high idle sample means
 something else is using the GPU, and the change is the figure to compare between versions of a scene.

@@ -79,10 +79,16 @@
     "jpeg",
     "hair",
     "water",
-    "cinemagraph"
+    "cinemagraph",
+    "portrait",
+    "drawing",
+    "painting",
+    "photograph",
+    "city"
    ],
    "summary": "Still picture -> living scene. The picture becomes a layer; several small, separate motions are each limited to one region by a mask (hair, cloth, water, leaves, lights), particles add air, one light effect and a little depth finish it. Read docs/PLAYBOOK.md once: it is the craft.",
    "steps": [
+    "no picture yet? make one first at the size of the screen: paint or render it, or generate it (comfy-forge, or any image model you can call), keeping what should move clear of hard edges",
     "wpforge new <name> --image <picture.png|jpg>   (canvas = picture size; gate profile `scene`)",
     "wpforge grid <project>   then LOOK at the grid picture: list every element that would move in real life, with its region in 0..1 coordinates",
     "wpforge recipes   (pick one recipe per element; `wpforge recipes <id>` gives values, mask advice and the reason)",
@@ -111,7 +117,7 @@
     "one big motion instead of several small ones (measured scenes run waterwaves at about half its default strength)",
     "masks that cross a hard edge (a face, a horizon): the edge tears",
     "judging by numbers alone: open sheet.jpg and motion.jpg every time",
-    "more than three expensive effects (blur, godrays, depth parallax)"
+    "stacking expensive effects (blur, godrays, depth parallax) blind: each is several full-screen passes, so compare the GPU change `capture` reports before and after"
    ],
    "directions": {
     "ask": "Before building, show these and let the user pick once; every option keeps the brief exactly as given, then build to the end without asking again.",
@@ -209,6 +215,64 @@
     "response: a reaction starts within one frame of the input and eases back; a script that sets a value outright looks like a cut",
     "idle: with no input the scene is still alive (time-driven motions keep running); input adds to them, it does not replace them",
     "proof: `capture` runs every script and fails on a thrown error; cursor, click and audio reactions themselves are not rendered by the forge - say so and name what to try in the editor"
+   ]
+  },
+  {
+   "id": "troubleshoot",
+   "match": [
+    "blank",
+    "border",
+    "broken",
+    "bug",
+    "crash",
+    "debug",
+    "error",
+    "fail",
+    "failed",
+    "fix",
+    "frozen",
+    "invisible",
+    "jelly",
+    "lag",
+    "laggy",
+    "missing",
+    "nothing",
+    "stuck",
+    "stutter",
+    "tear",
+    "why",
+    "wrong",
+    "is black",
+    "all black",
+    "black screen",
+    "goes black",
+    "turns black",
+    "renders black",
+    "not moving",
+    "not showing",
+    "not working",
+    "does not"
+   ],
+   "summary": "Something renders wrong: find the layer that causes it before changing values. The engine draws nothing and says nothing in the window when a shader does not compile or an effect file is absent; its log does.",
+   "steps": [
+    "wpforge validate <project>   (missing effect files, dead bindings, shader lint: the usual causes of an effect that is silently absent)",
+    "wpforge capture <project>   (compiles every shader and runs every script: `shader_errors` and `log` name the file, line and column)",
+    "look at sheet.jpg and motion.jpg, then wpforge layers <project> and wpforge review <project>   (`regions_move` shows which mask or painted channel is dead)",
+    "halve the scene: wpforge set-layer <project> <layer> --visible false, capture again, until the culprit is alone",
+    "docs/PLAYBOOK.md section 4 lists symptom, cause and fix (wobble, tearing, jelly, dead regions, borders)",
+    "slow or stuttering: compare the GPU change `capture` reports with the expensive effects off; wpforge facts perf.budget"
+   ],
+   "facts": [
+    "log.errors",
+    "effect.stock_install",
+    "shader.hlsl_keywords",
+    "shader.dialect",
+    "effect.flowmap",
+    "perf.budget"
+   ],
+   "avoid": [
+    "raising a strength before the mask overlay was looked at",
+    "judging a black capture while another program saturates the GPU: capture once more"
    ]
   },
   {

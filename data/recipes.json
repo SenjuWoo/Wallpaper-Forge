@@ -6,6 +6,15 @@
   {
    "id": "hair-sway",
    "for": "hair, fur, tails, ribbons, tassels",
+   "match": [
+    "braid",
+    "fur",
+    "hair",
+    "ponytail",
+    "ribbon",
+    "tail",
+    "tassel"
+   ],
    "effect": "waterwaves",
    "values": {
     "strength": 0.05,
@@ -21,6 +30,18 @@
   {
    "id": "cloth-sway",
    "for": "skirts, capes, sleeves, flags, curtains, banners",
+   "match": [
+    "banner",
+    "cape",
+    "cloak",
+    "cloth",
+    "curtain",
+    "dress",
+    "fabric",
+    "flag",
+    "skirt",
+    "sleeve"
+   ],
    "effect": "waterwaves",
    "values": {
     "strength": 0.04,
@@ -36,6 +57,14 @@
   {
    "id": "breathing",
    "for": "chest and shoulders of a character, sleeping animals, anything that should rise and fall",
+   "match": [
+    "breath",
+    "breathe",
+    "breathing",
+    "chest",
+    "jiggle",
+    "sleeping"
+   ],
    "effect": "shake",
    "values": {
     "strength": 0.08,
@@ -50,6 +79,18 @@
   {
    "id": "foliage-sway",
    "for": "trees, leaves, grass, flowers, vines, hanging lamps, anything rooted at one end",
+   "match": [
+    "flower",
+    "foliage",
+    "forest",
+    "grass",
+    "leaf",
+    "leave",
+    "plant",
+    "tree",
+    "vine",
+    "wind"
+   ],
    "effect": "foliagesway",
    "values": {
     "strength": 0.3,
@@ -66,6 +107,16 @@
   {
    "id": "water-ripple",
    "for": "lakes, sea, puddles, pools, wet floors, reflections",
+   "match": [
+    "lake",
+    "ocean",
+    "pool",
+    "puddle",
+    "reflection",
+    "river",
+    "sea",
+    "water"
+   ],
    "effect": "waterripple",
    "values": {
     "ripplestrength": 0.1,
@@ -80,6 +131,15 @@
   {
    "id": "drift",
    "for": "clouds, smoke, steam, mist, rivers, waterfalls, lava, flowing hair or cloth that streams one way",
+   "match": [
+    "cloud",
+    "lava",
+    "mist",
+    "river",
+    "sky",
+    "steam",
+    "waterfall"
+   ],
    "effect": "waterflow",
    "values": {
     "strength": 0.6,
@@ -95,6 +155,10 @@
   {
    "id": "eye-life",
    "for": "eyes of a character (small, slow iris movement)",
+   "match": [
+    "blink",
+    "eye"
+   ],
    "effect": "iris",
    "values": {
     "scale": "0.15 0.15",
@@ -110,6 +174,14 @@
   {
    "id": "glow-pulse",
    "for": "lamps, lanterns, screens, neon, magic, candles, glowing eyes, embers in the picture",
+   "match": [
+    "candle",
+    "flicker",
+    "glow",
+    "lamp",
+    "lantern",
+    "neon"
+   ],
    "effect": "pulse",
    "values": {
     "amount": 1.0,
@@ -126,6 +198,13 @@
   {
    "id": "light-rays",
    "for": "sun through windows or trees, a bright sky, spotlights (expensive: one per scene)",
+   "match": [
+    "ray",
+    "spotlight",
+    "sun",
+    "sunbeam",
+    "sunlight"
+   ],
    "effect": "godrays",
    "values": {
     "raylength": 0.6,
@@ -142,6 +221,14 @@
   {
    "id": "sparkle",
    "for": "jewellery, snow, water highlights, sequins, stars in the picture",
+   "match": [
+    "glitter",
+    "jewel",
+    "jewellery",
+    "jewelry",
+    "sequin",
+    "sparkle"
+   ],
    "effect": "glitter",
    "values": {
     "density": 0.12,
@@ -157,6 +244,10 @@
   {
    "id": "focus-blur",
    "for": "depth of field: soften the far background or the near foreground (expensive)",
+   "match": [
+    "blur",
+    "bokeh"
+   ],
    "effect": "blur",
    "values": {
     "scale": "0.07 0.07"
@@ -169,6 +260,9 @@
   {
    "id": "film-grain",
    "for": "the whole picture, last effect on the top-most full-screen layer: ties layers and particles together",
+   "match": [
+    "grain"
+   ],
    "effect": "filmgrain",
    "values": {
     "strength": 0.2,
@@ -182,6 +276,11 @@
   {
    "id": "depth-parallax",
    "for": "fake 3D from a depth map: the picture shifts with the mouse (expensive)",
+   "match": [
+    "3d",
+    "depth",
+    "parallax"
+   ],
    "effect": "depthparallax",
    "values": {},
    "mask": "none",
@@ -194,6 +293,10 @@
   {
    "id": "dust",
    "for": "floating dust motes in light: interiors, forests, any warm lit air",
+   "match": [
+    "dust",
+    "mote"
+   ],
    "preset": "dust_motes_0",
    "overrides": {
     "rate": 0.6,
@@ -206,6 +309,11 @@
   {
    "id": "fog-low",
    "for": "ground fog, mist over water, haze between layers",
+   "match": [
+    "fog",
+    "haze",
+    "mist"
+   ],
    "preset": "fog1",
    "overrides": {
     "alpha": 0.3,
@@ -218,6 +326,14 @@
   {
    "id": "embers",
    "for": "sparks rising from fire, forges, battlefields, lava",
+   "match": [
+    "battlefield",
+    "campfire",
+    "ember",
+    "fire",
+    "flame",
+    "spark"
+   ],
    "preset": "ember",
    "overrides": {
     "rate": 0.4,
@@ -229,6 +345,9 @@
   {
    "id": "ember-streaks",
    "for": "fast glowing streaks: wind-blown sparks, energy",
+   "match": [
+    "streak"
+   ],
    "preset": "ember_beams",
    "overrides": {
     "rate": 0.4,
@@ -241,6 +360,10 @@
   {
    "id": "fireflies",
    "for": "night gardens, forests, lakes",
+   "match": [
+    "fireflie",
+    "firefly"
+   ],
    "preset": "fireflies",
    "overrides": {},
    "scale": 2.0,
@@ -249,6 +372,10 @@
   {
    "id": "light-shafts",
    "for": "soft moving beams from above: windows, canopy, underwater",
+   "match": [
+    "shaft",
+    "underwater"
+   ],
    "preset": "light_shafts_0",
    "overrides": {
     "alpha": 0.4
@@ -259,6 +386,14 @@
   {
    "id": "snow",
    "for": "snowfall",
+   "match": [
+    "blizzard",
+    "snow",
+    "snowfall",
+    "snowing",
+    "snowy",
+    "winter"
+   ],
    "preset": "snowflat",
    "overrides": {
     "rate": 0.6,
@@ -270,6 +405,13 @@
   {
    "id": "rain",
    "for": "rainfall",
+   "match": [
+    "drizzle",
+    "rain",
+    "raining",
+    "rainy",
+    "storm"
+   ],
    "preset": "raindownpour",
    "overrides": {
     "rate": 0.6
@@ -280,6 +422,12 @@
   {
    "id": "leaves",
    "for": "falling leaves or petals",
+   "match": [
+    "autumn",
+    "leave",
+    "petal",
+    "sakura"
+   ],
    "preset": "leaves1",
    "overrides": {
     "rate": 0.4,
@@ -291,6 +439,10 @@
   {
    "id": "stars",
    "for": "twinkling night sky",
+   "match": [
+    "star",
+    "starry"
+   ],
    "preset": "starfield",
    "overrides": {},
    "scale": 1.0,
@@ -299,6 +451,10 @@
   {
    "id": "magic-sparkle",
    "for": "magic, treasure, fairy dust around an object",
+   "match": [
+    "fairy",
+    "magic"
+   ],
    "preset": "magic_sparkle",
    "overrides": {
     "rate": 0.5
@@ -309,6 +465,11 @@
   {
    "id": "smoke",
    "for": "chimneys, cigarettes, incense, wreckage",
+   "match": [
+    "chimney",
+    "cigarette",
+    "smoke"
+   ],
    "preset": "smoke1",
    "overrides": {
     "alpha": 0.5,
@@ -322,18 +483,27 @@
   {
    "id": "bloom",
    "for": "bright parts glow softly (not for OLED true-black scenes)",
+   "match": [
+    "bloom"
+   ],
    "command": "wpforge scene-set <project> bloom=true bloomstrength=1.0 bloomthreshold=0.65",
    "why": "Measured scenes that use bloom keep the threshold near 0.56-0.65; strength 0.4 to 6. The official guide: HDR is notably heavier; paint a static glow into the picture instead."
   },
   {
    "id": "mouse-parallax",
    "for": "layers shift with the mouse; needs at least two layers at different depths",
+   "match": [
+    "parallax"
+   ],
    "command": "wpforge scene-set <project> cameraparallax=true cameraparallaxamount=0.5 cameraparallaxmouseinfluence=0.5  (and give layers --parallax, e.g. background 0.3, character 0.6, particles 1.0)",
    "why": "Scale the background up a little (cover fit plus 5%) so its edge never shows."
   },
   {
    "id": "camera-drift",
    "for": "a slow handheld sway of the whole scene",
+   "match": [
+    "handheld"
+   ],
    "command": "wpforge scene-set <project> camerashake=true camerashakeamplitude=0.2 camerashakespeed=1.0 camerashakeroughness=0.5",
    "why": "Moves every pixel, which also protects OLED panels; keep the amplitude low."
   }
@@ -342,6 +512,17 @@
   {
    "id": "hanging-mass-swing",
    "for": "a large soft mass that hangs and swings from one attachment: breasts, a belly, a heavy bag, a hanging lamp, a long braid (shake stays the route for small regions such as breathing)",
+   "match": [
+    "belly",
+    "boob",
+    "bounce",
+    "bouncing",
+    "breast",
+    "bust",
+    "jiggle",
+    "swinging",
+    "tit"
+   ],
    "effect": "project-local shader (a localeffects effect written for the project, not a stock effect)",
    "mask": "a control map: the moving region painted in one channel, the anchor line (where the mass is attached) at its top edge",
    "how": "Per pixel, rotate the source uv back about the anchor by an angle that grows with distance from it (smoothstep weight, 0 at the anchor, 1 at the tip); let the phase lag grow toward the tip so the tip follows the root; on each reversal add a small rebound overtone that decays and resets at the next reversal. Sample the control map at the source uv for alpha and composite the warped region over a clean plate: a copy of the picture with the region filled by mirroring the background row by row, so what the mass uncovers is background and the silhouette stays crisp.",
@@ -821,6 +1002,11 @@
   {
    "id": "cursor-light",
    "for": "a soft light that follows the mouse over any picture (no extra art needed)",
+   "match": [
+    "cursor",
+    "flashlight",
+    "torch"
+   ],
    "commands": [
     "wpforge add-light <project> --name cursor_light --size 700 --color \"1 0.9 0.7\" --alpha 0.35",
     "wpforge add-script <project> cursor_light origin cursor-follow --set smooth=3"
@@ -830,6 +1016,10 @@
   {
    "id": "lean",
    "for": "the whole picture shifts a little against the mouse, like looking through a window",
+   "match": [
+    "lean",
+    "mouse"
+   ],
    "commands": [
     "wpforge set-layer <project> picture --scale-by 1.04",
     "wpforge add-script <project> picture origin cursor-lean --set amount=-14"
@@ -839,6 +1029,11 @@
   {
    "id": "poke",
    "for": "something in the picture reacts to a click or the cursor: a crab hops, a lantern swings, a cat flinches",
+   "match": [
+    "click",
+    "poke",
+    "touch"
+   ],
    "commands": [
     "wpforge cut <project> <name> --shapes @<name>.json --fill   (lifts the object onto its own layer and patches the hole)",
     "wpforge add-script <project> <name> scale click-pop --set punch=0.25",
@@ -849,6 +1044,10 @@
   {
    "id": "hud-clock",
    "for": "a clock or date in a quiet corner",
+   "match": [
+    "clock",
+    "date"
+   ],
    "commands": [
     "wpforge add-text <project> \"12:34\" --x <px> --y <px> --size 40 --alpha 0.35 --name clock",
     "wpforge add-script <project> clock text clock",
@@ -860,6 +1059,11 @@
   {
    "id": "score-game",
    "for": "a catch-the-thing game on top of the scene",
+   "match": [
+    "game",
+    "minigame",
+    "score"
+   ],
    "commands": [
     "wpforge cut <project> target --shapes @target.json --fill   (or add-image a sprite)",
     "wpforge add-script <project> target origin click-target --set wander=120",

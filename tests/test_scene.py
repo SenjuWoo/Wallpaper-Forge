@@ -158,6 +158,50 @@ class Authoring(unittest.TestCase):
             errs = V.validate(proj, assets)["errors"]
             self.assertTrue(any("masks/nope" in e for e in errs), errs)
 
+    def test_a_picture_becomes_a_package_through_the_commands(self):
+        """The documented loop as an agent types it, from a picture to the zip, with one mistyped name on the way."""
+        import contextlib
+        import io
+        import zipfile
+        from types import SimpleNamespace
+        from unittest import mock
+        from wpforge import cli
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            assets = fake_assets(d)
+            (d / "lake.png").write_bytes(png(400, 200))
+            (d / "hair.json").write_text('[{"type": "rect", "x0": 0.1, "y0": 0, "x1": 0.4, "y1": 1, "feather": 0.02}]', encoding="utf-8")
+            proj = d / "lake"
+
+            def run(*argv, code=0):
+                with contextlib.redirect_stdout(io.StringIO()) as buf:
+                    got = cli.main([str(x) for x in argv])
+                r = json.loads(buf.getvalue())
+                self.assertEqual(got, code, (argv, r))
+                return r
+            with mock.patch("wpforge.we.find_install", return_value=SimpleNamespace(assets=str(assets), projects=str(d))):
+                run("new", "lake", "--image", d / "lake.png", "--into", proj)
+                ref = run("mask", proj, "Hair", "--shapes", f"@{d / 'hair.json'}")["mask"]
+                r = run("add-effect", proj, "picture", "wobbel", "--mask", ref, code=2)
+                self.assertEqual((r["did_you_mean"], r["next"]), (["wobble"], "wpforge effects wobble"))
+                run("add-effect", proj, "picture", "wobble", "--mask", ref, "--set", "strength=0.2")
+                run("add-particles", proj, "motes", "--x", "100", "--y", "50")
+                run("add-text", proj, "12:34", "--x", "200", "--y", "40")
+                run("add-script", proj, "text", "text", "clock")
+                run("add-property", proj, "show_clock", "--label", "Clock", "--bind", "text.visible")
+                self.assertTrue(run("validate", proj)["ok"])
+                self.assertEqual(run("review", proj)["level"], "draft")            # nothing is proven before a capture
+                run("bump", proj, "1.0.0", "--note", "first")
+                z = run("package", proj)["zip"]
+            with zipfile.ZipFile(z) as zf:
+                names = set(zf.namelist())
+                self.assertLessEqual({"scene.json", "project.json", "materials/picture.tex", f"materials/{ref}.tex",
+                                      "effects/wobble/effect.json", "shaders/effects/wobble.frag", "particles/motes.json"}, names)
+                self.assertFalse([n for n in names if n.startswith(".wpforge")])
+                objs = json.loads(zf.read("scene.json"))["objects"]
+            self.assertEqual(objs[0]["effects"][0]["passes"][0]["textures"], [None, ref])
+            self.assertEqual(next(o for o in objs if "text" in o)["visible"]["user"], "show_clock")
+
     def test_unmasked_warp_is_called_out(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
@@ -345,6 +389,15 @@ class GatesAndPackaging(unittest.TestCase):
             got = [(r["effect"], r.get("channel")) for r in rev["facts"]["moving_regions"]]
             self.assertEqual(got, [("swing", "R"), ("swing", "G"), ("swing", "B")])
             self.assertTrue({c["id"]: c["pass"] for c in rev["checks"]}["several_motions"])
+            # each painted channel is measured against the capture: only red's third moves here, green and blue are named
+            gw, gh = 64, 36
+            P.write_json(proj / ".wpforge" / "last-capture.json", {"capture_ok": True, "gate": {"pass": True}, "metrics": {
+                "changed_grid": [0.5 if x < gw // 4 else 0.0 for _ in range(gh) for x in range(gw)], "grid_size": [gw, gh]}})
+            rev = R.review(proj, None)
+            self.assertEqual({r["channel"]: r["moving_share"] for r in rev["facts"]["mask_regions"]}, {"R": 1.0, "G": 0.0, "B": 0.0})
+            dead = next(line for line in rev["todo"] if "painted channel" in line)
+            self.assertTrue("masks/multi G" in dead and "masks/multi B" in dead and "masks/multi R" not in dead, dead)
+            self.assertTrue({c["id"]: c["pass"] for c in rev["checks"]}["regions_move"])   # it may steer light: named, not failed
             (proj / "materials" / "masks" / "multi.tex").write_bytes(b"not a texture")
             regions = R.review(proj, None)["facts"]["moving_regions"]
             self.assertEqual(len(regions), 1)                         # unreadable: counted once, said so

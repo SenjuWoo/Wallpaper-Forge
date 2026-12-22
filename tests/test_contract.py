@@ -115,6 +115,32 @@ class Usage(unittest.TestCase):
         self.assertTrue(2 <= len(r["confirm_once"]["options"]) <= 4)
         self.assertTrue(any("jiggle" in line for line in r["motion_rubric"]))
 
+    def test_plan_reads_the_request_and_every_other_route_is_one_command_away(self):
+        """A request without a route word (snow, a dragon) went to the shader route, and `alternatives` could not be opened."""
+        for ask, route, recipes in (
+                ("snow falling on a cabin", "image-scene", {"snow"}),
+                ("girl breathing with jiggling breasts, rain on her hair, click her", "image-scene",
+                 {"breathing", "hanging-mass-swing", "rain", "hair-sway", "poke"}),
+                ("clock that reacts to music with neon lines", "interactive-scene", {"hud-clock"}),
+                ("galaxy with stars, oled", "procedural-shader", set()),
+                ("a true black oled design with moving lines", "procedural-shader", set()),
+                ("my wallpaper is black", "troubleshoot", set()),
+                ("improve the workshop scene I subscribed to", "study-edit", set())):
+            _, r = run_cli("plan", ask)
+            self.assertEqual(r["route"], route, ask)
+            self.assertLessEqual(recipes, {x["id"] for x in r["recipes"]}, ask)
+            self.assertNotIn("guess", r, ask)
+        _, r = run_cli("plan", "a wallpaper of a dragon")                       # nothing to go on: says so, lists the rest
+        self.assertTrue(r["guess"])
+        self.assertGreater(len(r["other_routes"]), 4)
+        import shlex
+        for other in r["other_routes"]:
+            code, o = run_cli(*shlex.split(other["steps"])[1:])
+            self.assertEqual((code, o["route"]), (0, other["route"]))
+        code, r = run_cli("plan", "x", "--route", "nope")
+        self.assertEqual(code, 2)
+        self.assertIn("image-scene", r["routes"])
+
 
 class Launcher(unittest.TestCase):
     def test_a_module_in_the_working_folder_cannot_run_inside_the_forge(self):

@@ -45,6 +45,7 @@ Example: `wpforge plan "make my picture of a lake at dusk come alive"`
 | Argument | Required | Description |
 |---|---|---|
 | `task` | yes | the request in plain words |
+| `--route` | no | print this route's steps instead of the best match (plan names them in other_routes) |
 
 ## `wpforge facts`
 

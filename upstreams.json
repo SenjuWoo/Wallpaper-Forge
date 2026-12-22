@@ -28,7 +28,7 @@
       "id": "rembg",
       "kind": "pypi",
       "source": "rembg",
-      "tested": "2.0.94",
+      "tested": "2.0.95",
       "adopt": "data/ai-providers.json"
     },
     {

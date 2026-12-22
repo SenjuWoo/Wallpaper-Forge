@@ -129,7 +129,7 @@ Thresholds and their reasons live in [`data/oled-rules.json`](data/oled-rules.js
 | `doctor` | Forge health, Wallpaper Engine discovery, capture tooling - separate verdicts |
 | `verify [project] [--quick]` | Every check in one run, ending with a `failures` list; `--quick` is offline and takes about a second |
 | `capabilities [command] [--full]` | One line per command by default; one command's options and example by name; `--full` every option (generated from the parser) |
-| `plan "<request>"` | Route a request: steps, facts, what to avoid |
+| `plan "<request>" [--route <id>]` | Route a request: steps, the recipes it names, facts, what to avoid, and the other routes that fit |
 | `facts [query] [--all]` | Verified Wallpaper Engine facts with their source: an index by default, the matching facts in full for a query |
 | `templates`, `template-check` | List templates; check shader lint and control wiring |
 | `new` | Create a project from a template or from a picture (`--image`); `--into` an existing folder, with backup |
