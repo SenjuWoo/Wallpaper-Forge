@@ -4,10 +4,10 @@ How good the current version really is, scored from evidence. "Done" means the
 tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
-Version: 0.9.0
-Commit: 250ede393a56
-Date: 2026-12-22
-Assessor: the 0.9.0 session, Wallpaper Engine not launched and no model run: the test suite, `verify --quick`, `gen_docs --check`, a scene built from a picture through `package` in a scratch folder, 13 plain-language requests read through `plan`. Render-tier scores carry the 0.7.0 evidence (two full verifies with four live template renders, captures and sweeps looked at) and the 0.8.0 to 0.8.3 runs
+Version: 0.9.1
+Commit: c3e43e36cbc7
+Date: 2026-12-23
+Assessor: 0.9.1 moves one provider pin (rembg 2.0.97: `wpforge ai setup` and one CPU `segment` ran on it, the covering tests and `verify --quick` passed); everything else stands as assessed by the 0.9.0 session, Wallpaper Engine not launched and no model run: the test suite, `verify --quick`, `gen_docs --check`, a scene built from a picture through `package` in a scratch folder, 13 plain-language requests read through `plan`. Render-tier scores carry the 0.7.0 evidence (two full verifies with four live template renders, captures and sweeps looked at) and the 0.8.0 to 0.8.3 runs
 Verdict: usable-with-gaps
 Bar: a forge where any agent builds, render-proves and packages a Wallpaper Engine scene quickly and well, with every claim backed by a real engine frame
 
