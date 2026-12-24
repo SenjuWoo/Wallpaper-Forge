@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.1] - 2026-12-23
+
+Dependency update for the optional AI providers.
+
+- `data/ai-providers.json`: rembg 2.0.95 -> 2.0.97. Upstream fixes cutouts of pictures that already have transparency,
+  SAM mask edges, reading a picture from a URL and interrupted model copies. The forge asks rembg for the matte only,
+  and that path is unchanged; no other package moves. Proven by `wpforge ai setup` and one `segment` on the CPU with the
+  pinned ISNet file. Run `wpforge ai setup` once after updating.
+
 ## [0.9.0] - 2026-12-22
 
 - `wpforge plan` reads more of the request. It lists the `recipes` the request names (rain, hair, lanterns, a clock ...)

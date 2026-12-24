@@ -1,6 +1,6 @@
 # STATE - Wallpaper Forge
 
-- **Version**: 0.9.0 (source of truth `src/wpforge/__init__.py`); committed, not released yet.
+- **Version**: 0.9.1 (source of truth `src/wpforge/__init__.py`).
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
 - **Last known good**: `v0.8.3` @ 0d01802, released and installed 2026-12-18. Rollback `v0.8.2`.
@@ -13,8 +13,7 @@
 - **Logs**: JSON on stdout; capture/sweep reports in `<project>/.wpforge/captures/<ts>/capture.json`; engine log `<Wallpaper Engine>/log.txt`.
 
 ## NEXT ACTION
-- Release 0.9.0 (`docs/RELEASE.md`); after `Install.ps1`, `wpforge ai setup` moves the provider venv to rembg 2.0.95 and
-  one `segment` proves it. Then WPF-10 in `PLAN.md`: the full `wpforge verify` on a quiet machine.
+- WPF-10 in `PLAN.md`: the full `wpforge verify` on a quiet machine.
 
 ## Open limits
 - The full `wpforge verify` (live renders) has not run since 0.7.0: the capture retry and the `--frames 1` fix are proven
