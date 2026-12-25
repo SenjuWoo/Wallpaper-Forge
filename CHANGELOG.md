@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.2] - 2026-12-25
+
+Dependency update for the optional AI providers.
+
+- `data/ai-providers.json`: rembg 2.0.97 -> 2.0.98. Same requirements, no other package moves, and four `segment` runs
+  (JPEG, transparent and grey pictures; anime and general models) give byte-identical masks before and after. Run
+  `wpforge ai setup` once after updating.
+
 ## [0.9.1] - 2026-12-23
 
 Dependency update for the optional AI providers.
