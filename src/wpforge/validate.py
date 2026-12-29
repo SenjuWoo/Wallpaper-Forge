@@ -115,6 +115,14 @@ def _check_effects(proj: Path, assets: Path | None, o: dict, props: dict, errors
                     (errors if assets else warnings).append(f"layer {lname!r} effect {ef}: texture materials/{t}.tex missing")
 
 
+def _project_json(proj: Path) -> dict:
+    try:
+        data = P.read_json(proj / "project.json")
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def _check_image(proj: Path, assets: Path | None, o: dict, errors: list, warnings: list) -> None:
     img = o.get("image")
     lname = o.get("name")
@@ -193,8 +201,10 @@ def validate(proj: Path, assets: Path | None = None, oled: bool = True, profile:
     if oled and prof == "oled":
         cc = _vec3(gen.get("clearcolor", "0.7 0.7 0.7"))
         if cc is None or any(c > 0 for c in cc):
-            # The engine runs it either way: a rule of taste stops only a project made for it.
-            (errors if (proj / P.FORGE_FILE).is_file() else warnings).append(f"OLED: clearcolor is {gen.get('clearcolor')!r}; set '0 0 0' so uncovered pixels are off")
+            # The engine runs it either way. A rule of taste does not stop somebody else's scene: one from the
+            # Workshop, or a sample of the engine.
+            other = not (proj / P.FORGE_FILE).is_file() and ("defaultprojects" in proj.resolve().parts or bool(_project_json(proj).get("workshopid")))
+            (warnings if other else errors).append(f"OLED: clearcolor is {gen.get('clearcolor')!r}; set '0 0 0' so uncovered pixels are off")
         if gen.get("bloom"):
             warnings.append("OLED: bloom is on; it lifts blacks around bright pixels - prove with capture before shipping")
         if gen.get("hdr"):
