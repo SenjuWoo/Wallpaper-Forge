@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.3] - 2026-12-29
+
+### Fixed
+- `add-script` accepts scripts that use `animationEvent`, `cameraEvent` or `editorDraw`, which the engine calls. An export the forge does not know is a warning now, so an event of a newer engine is not refused.
+- Scenes that were not made with the forge no longer fail `validate`, `review` and `package` over the black-background rule for OLED screens; it is a warning there. A picture the engine renders itself (`_rt_FullFrameBuffer`) is not reported as a missing texture.
+
 ## [0.9.2] - 2026-12-25
 
 Dependency update for the optional AI providers.

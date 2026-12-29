@@ -342,7 +342,8 @@ SCRIPT_DIR = Path(__file__).resolve().parents[2] / "data" / "scripts"
 LAYER_PROPS = {"origin": "0 0 0", "scale": "1 1 1", "angles": "0 0 0", "alpha": 1.0, "visible": True, "color": "1 1 1", "text": ""}
 CURSOR_EVENTS = ("cursorEnter", "cursorLeave", "cursorMove", "cursorDown", "cursorUp", "cursorClick")
 SCRIPT_EVENTS = ("init", "update", "destroy", "resizeScreen", "applyUserProperties", "applyGeneralSettings") + CURSOR_EVENTS + (
-    "mediaPlaybackChanged", "mediaStatusChanged", "mediaPropertiesChanged", "mediaThumbnailChanged", "mediaTimelineChanged")
+    "mediaPlaybackChanged", "mediaStatusChanged", "mediaPropertiesChanged", "mediaThumbnailChanged", "mediaTimelineChanged",
+    "animationEvent", "cameraEvent", "editorDraw")
 
 
 def script_library() -> list[dict]:
@@ -402,9 +403,10 @@ def add_script(project: Path, layer: str, prop: str, script: str, options: dict 
     chk = script_check(src)
     if not chk["events"]:
         raise ValueError("the script exports no event function (update, init, cursorClick, ...): the engine would never call it")
-    if chk["unknown_exports"]:
-        raise ValueError(f"unknown event function(s) {', '.join(chk['unknown_exports'])}; the engine calls: {', '.join(SCRIPT_EVENTS)}")
     warn = []
+    if chk["unknown_exports"]:
+        # A newer engine may know it: say so, do not refuse the script.
+        warn.append(f"{', '.join(chk['unknown_exports'])}: not an event this forge knows, so the engine may never call it; known: {', '.join(SCRIPT_EVENTS)}")
     for k in (options or {}):
         if k in chk["options"]:
             continue

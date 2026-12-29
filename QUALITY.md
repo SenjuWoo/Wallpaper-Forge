@@ -4,15 +4,16 @@ How good the current version really is, scored from evidence. "Done" means the
 tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
-Version: 0.9.2
-Commit: dd9ef085a528
-Date: 2026-12-25
+Version: 0.9.3
+Commit: 0e6c20bab78a
+Date: 2026-12-29
 Assessor: 0.9.2 moves one provider pin (rembg 2.0.98: its requirements equal 2.0.97's, only rembg itself changed in the environment, four pictures cut out with both versions give byte-identical masks, 117 tests and `verify --quick` passed, an independent check of the change found nothing); everything else stands as assessed by the 0.9.0 session, Wallpaper Engine not launched and no model run: the test suite, `verify --quick`, `gen_docs --check`, a scene built from a picture through `package` in a scratch folder, 13 plain-language requests read through `plan`. Render-tier scores carry the 0.7.0 evidence (two full verifies with four live template renders, captures and sweeps looked at) and the 0.8.0 to 0.8.3 runs
 Verdict: usable-with-gaps
 Bar: a forge where any agent builds, render-proves and packages a Wallpaper Engine scene quickly and well, with every claim backed by a real engine frame
 
 | Dimension | Score | Evidence |
 |---|---|---|
+| Scenes and scripts the engine runs (0.9.3) | 4 | compare: the three events are declared in the engine's own typings; the black-background rule is a warning for projects the forge did not make, engine render targets are no missing textures. Not checked: every default project of the engine again. |
 | Works as asked (every requested feature, end to end) | 4 | cmd: python -I tests/run_tests.py OK, including the new bind form on an effect value, the local-effect region count, the one-frame capture and the blank/frozen retry with the engine helper stubbed; cmd: wpforge verify --quick failures []; run: review on a real project with a four-channel local effect moved from alive (1 region) to showpiece (7 regions), matching the reporter's optical-flow count of separate motions; gap: capture changes not proven in a live render this pass (PLAN WPF-10) |
 | Output quality (look, feel, sound, craft against the bar) | 3 | seen: (0.7.0) oled-starfield and neon-geometry sheets pass the full OLED gate live; the 0.8.0 craft additions (hanging-mass swing, depthparallax caveat, five-block timecode) come from rendered field projects, not re-rendered here; image-scene quality on a cold run still proven only to alive |
 | Robustness (errors, edge cases, bad input, other mods/apps) | 4 | cmd: every usage error on the real process is one JSON object, stderr empty, exit 2, with error, fix and next (six argv shapes tested); `--help` of every command starts no action (tested); capture --frames 1 reports the gate instead of a TypeError; a blank or frozen grab is retried once, never looped, never with --keep-open; review reads unreadable masks as one region and says so |

@@ -110,7 +110,8 @@ def _check_effects(proj: Path, assets: Path | None, o: dict, props: dict, errors
                 if uname in props and keys and keys.get(k, {}).get("type") == "color" and props[uname].get("type") != "color":
                     errors.append(f"'{k}' is a colour uniform bound to a {props[uname].get('type')} property")
             for t in ps.get("textures") or []:
-                if t and not _exists(proj, assets, f"materials/{t}.tex"):
+                # _rt_ and _alias_ are pictures the engine renders itself; no file has their name.
+                if t and not str(t).startswith(("_rt_", "_alias_")) and not _exists(proj, assets, f"materials/{t}.tex"):
                     (errors if assets else warnings).append(f"layer {lname!r} effect {ef}: texture materials/{t}.tex missing")
 
 
@@ -132,7 +133,8 @@ def _check_image(proj: Path, assets: Path | None, o: dict, errors: list, warning
             return
         for ps in A.read_json(proj / mat).get("passes", []):
             for t in ps.get("textures") or []:
-                if t and not _exists(proj, assets, f"materials/{t}.tex"):
+                # _rt_ and _alias_ are pictures the engine renders itself; no file has their name.
+                if t and not str(t).startswith(("_rt_", "_alias_")) and not _exists(proj, assets, f"materials/{t}.tex"):
                     bucket.append(f"layer {lname!r}: texture materials/{t}.tex missing")
     except ValueError as x:
         errors.append(f"layer {lname!r}: {x}")
@@ -191,7 +193,8 @@ def validate(proj: Path, assets: Path | None = None, oled: bool = True, profile:
     if oled and prof == "oled":
         cc = _vec3(gen.get("clearcolor", "0.7 0.7 0.7"))
         if cc is None or any(c > 0 for c in cc):
-            errors.append(f"OLED: clearcolor is {gen.get('clearcolor')!r}; set '0 0 0' so uncovered pixels are off")
+            # The engine runs it either way: a rule of taste stops only a project made for it.
+            (errors if (proj / P.FORGE_FILE).is_file() else warnings).append(f"OLED: clearcolor is {gen.get('clearcolor')!r}; set '0 0 0' so uncovered pixels are off")
         if gen.get("bloom"):
             warnings.append("OLED: bloom is on; it lifts blacks around bright pixels - prove with capture before shipping")
         if gen.get("hdr"):
