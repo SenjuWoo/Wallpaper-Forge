@@ -1,8 +1,8 @@
 # STATE - Wallpaper Forge
 
-Latest change, 0.9.3 (2026-12-29): see the top of `CHANGELOG.md`; evidence in `QUALITY.md`. The open rows of the audit of that day are in the bundle's `PLAN.md` (T01).
+Latest change, 0.9.4 (2026-12-30): see the top of `CHANGELOG.md`; evidence in `QUALITY.md`. The open rows of the audit of that day are in the bundle's `PLAN.md` (T01).
 
-- **Version**: 0.9.3 (source of truth `src/wpforge/__init__.py`).
+- **Version**: 0.9.4 (source of truth `src/wpforge/__init__.py`).
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
 - **Last known good**: `v0.9.3` @ 58a8431, released and installed 2026-12-29 (CI 52632331808, CodeQL 52632331070, release 52633114153, 0 alerts, zip sha256 `bad95a2b…`, doctor ok). Rollback `v0.9.2`.

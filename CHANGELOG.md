@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.4] - 2026-12-30
+
+Dependency update for the optional AI providers.
+
+- `segment` returns an empty mask when the picture has no subject, so its "almost no salient foreground" warning appears.
+  Before, a blank picture could get a mask made of noise. Pictures with a subject give byte-identical masks.
+- `data/ai-providers.json`: rembg 2.0.98 -> 2.0.100; no other package moves. numpy stays on 2.5.5 because rembg needs
+  numba, which does not accept numpy 2.6 yet. Run `wpforge ai setup` once after updating.
+
 ## [0.9.3] - 2026-12-29
 
 ### Fixed

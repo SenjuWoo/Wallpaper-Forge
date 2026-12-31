@@ -15,7 +15,9 @@
       "kind": "pypi",
       "source": "numpy",
       "tested": "2.5.5",
-      "adopt": "data/ai-providers.json"
+      "adopt": "data/ai-providers.json",
+      "hold": "rembg requires numba, and its newest release 0.68.1 accepts only numpy below 2.6, so pip refuses numpy 2.6.0 beside rembg 2.0.100. Lifts when a numba release accepts numpy 2.6.",
+      "hold_at": "2.6.0"
     },
     {
       "id": "pillow",
@@ -28,7 +30,7 @@
       "id": "rembg",
       "kind": "pypi",
       "source": "rembg",
-      "tested": "2.0.98",
+      "tested": "2.0.100",
       "adopt": "data/ai-providers.json"
     },
     {
