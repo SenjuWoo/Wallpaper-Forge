@@ -5,7 +5,7 @@ tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
 Version: 0.9.4
-Commit: 58a843110bf7
+Commit: 4a152e1fb45d
 Date: 2026-12-30
 Assessor: 0.9.4 moves one provider pin (rembg 2.0.100, installed by `ai setup` into a fresh folder; nine pictures through both models: every one with a subject gives a byte-identical mask, blank ones an empty mask); 0.9.2 moves one provider pin (rembg 2.0.98: its requirements equal 2.0.97's, only rembg itself changed in the environment, four pictures cut out with both versions give byte-identical masks, 117 tests and `verify --quick` passed, an independent check of the change found nothing); everything else stands as assessed by the 0.9.0 session, Wallpaper Engine not launched and no model run: the test suite, `verify --quick`, `gen_docs --check`, a scene built from a picture through `package` in a scratch folder, 13 plain-language requests read through `plan`. Render-tier scores carry the 0.7.0 evidence (two full verifies with four live template renders, captures and sweeps looked at) and the 0.8.0 to 0.8.3 runs
 Verdict: usable-with-gaps

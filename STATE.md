@@ -5,7 +5,7 @@ Latest change, 0.9.4 (2026-12-30): see the top of `CHANGELOG.md`; evidence in `Q
 - **Version**: 0.9.4 (source of truth `src/wpforge/__init__.py`).
 - **Goal**: a forge that lets any agent build, check, render-prove and package Wallpaper Engine scene wallpapers quickly and well.
 - **Repository**: https://github.com/SenjuWoo/Wallpaper-Forge (public, MIT, default branch `main`).
-- **Last known good**: `v0.9.3` @ 58a8431, released and installed 2026-12-29 (CI 52632331808, CodeQL 52632331070, release 52633114153, 0 alerts, zip sha256 `bad95a2b…`, doctor ok). Rollback `v0.9.2`.
+- **Last known good**: `v0.9.4` @ 4a152e1, released and installed 2026-12-31 (CI and CodeQL green, 0 alerts, zip sha256 `b69b4e5b…`, doctor ok). Rollback `v0.9.3`.
 - **Run**: `wpforge <command>` once installed, or `wpforge.cmd <command>` in this folder.
 - **Gate**: `python -I tests/run_tests.py`, `wpforge verify --quick` (offline, about a second, no tests),
   `python -I tools/gen_docs.py --check`; full `wpforge verify` adds the tests and live renders of every template.
